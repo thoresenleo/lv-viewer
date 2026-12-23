@@ -80,7 +80,7 @@ test("a number that occurs twice is compared in order", () => {
 test("a file compared with itself shows no difference", () => {
   const result = LV.compare(huber, huber);
   assert.ok(result.rows.every((r) => !r.flags.length && !r.diff));
-  assert.deepEqual(result.notes, []);
+  assert.deepEqual(result.notes, ["Keine Unterschiede zwischen den Positionen."]);
 });
 
 // --------------------------------------------------------------------- page

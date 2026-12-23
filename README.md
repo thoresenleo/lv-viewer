@@ -45,7 +45,8 @@ den Werten. Abweichungen bis 1 Cent gelten als Rundung.
 
 1. Oben auf **Vergleichen** wechseln.
 2. **Datei A wählen** und **Datei B wählen**, oder beide Dateien zusammen ins
-   Fenster ziehen.
+   Fenster ziehen (auch auf die Startseite). Ein Angebot, das gerade unter
+   „Ansehen“ offen ist, steht schon als A bereit.
 3. Die Karten oben zeigen beide Gesamtpreise und die Differenz B − A, dazu die
    Differenz nur über jene Positionen, die beide angeboten haben. Die Liste darunter
    nennt, was auffällt: fehlende oder nicht angebotene Positionen, abweichende

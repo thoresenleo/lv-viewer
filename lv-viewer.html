@@ -74,6 +74,8 @@ main { max-width: 1400px; margin: 0 auto; padding: 24px; }
 .btn.primary { background: var(--ember); border-color: var(--ember); color: var(--on-ember); }
 .btn.primary:hover { background: var(--ember-hover); }
 .btn.small { height: 28px; padding: 0 12px; font-size: 13px; }
+#warnings li { margin-bottom: 4px; }
+#warnings .btn { height: auto; min-height: 28px; padding: 4px 12px; white-space: normal; text-align: left; }
 button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
   outline: 2px solid var(--ember); outline-offset: 2px;
 }
@@ -93,6 +95,7 @@ details.card[open] > summary { margin-bottom: 12px; }
   border-left: 3px solid var(--negative); border-radius: var(--radius-md);
 }
 .message strong { display: block; font-weight: 500; }
+.message.busy { border-left-color: var(--line-200); color: var(--ink-200); }
 .drop {
   max-width: 560px; margin: 64px auto; padding: 48px 32px; text-align: center;
   border: 1px dashed var(--line-200); border-radius: var(--radius-lg);
@@ -761,6 +764,17 @@ footer { padding: 16px 24px; color: var(--ink-300); font-size: 12px; text-align:
 
   // ---------------------------------------------------------------- compare
 
+
+  // What discounts and surcharges add to the sum of the positions, in cents.
+  // Taken from the two sums, so it does not depend on the sign used in the file.
+  function adjustment(model) {
+    const { net, computed, positions, discount } = model.totals;
+    const before = positions !== null ? positions : computed;
+    const stated = Boolean(discount) || model.tree.some((node) => node.discount || (node.stated && node.stated.discount));
+    if (net === null || before === null || !stated) return 0;
+    return Math.abs(net - before) > 1 ? net - before : 0;
+  }
+
   function index(model) {
     const map = new Map();
     for (const position of model.positions) {
@@ -836,6 +850,10 @@ footer { padding: 16px 24px; color: var(--ink-300); font-size: 12px; text-align:
     if (count.quantity) notes.push(`${plural(count.quantity, "Position", "Positionen")} mit abweichender Menge.`);
     if (count.text) notes.push(`${plural(count.text, "Position", "Positionen")} mit abweichendem Ausschreibungstext.`);
     if (count.gap) notes.push(`${plural(count.gap, "Position", "Positionen")} mit verschiedenen Bieterangaben.`);
+    if (rows.every((row) => !row.flags.length && !row.diff)) notes.unshift("Keine Unterschiede zwischen den Positionen.");
+    if (adjustment(a) || adjustment(b)) {
+      notes.push("Die Gesamtpreise enthalten Nachlässe und Aufschläge; die Summen je Gruppe und je Position sind ohne sie.");
+    }
     return { a, b, rows, sums, count, notes, sections: [...sections.values()].sort((p, q) => collator.compare(p.code, q.code)) };
   }
 
@@ -1060,7 +1078,7 @@ footer { padding: 16px 24px; color: var(--ink-300); font-size: 12px; text-align:
 
   global.LV = {
     LvError, decodeBytes, parseXml, readLv, loadLv, plainText, search, snippet, compare,
-    hundredths, lineTotal, money, headEntries, bidderName, typeFlags, sheetsForLv, sheetsForCompare, makeXlsx, crc32,
+    hundredths, lineTotal, money, adjustment, headEntries, bidderName, typeFlags, sheetsForLv, sheetsForCompare, makeXlsx, crc32,
   };
 })(globalThis);
 </script>
@@ -1100,6 +1118,7 @@ footer { padding: 16px 24px; color: var(--ink-300); font-size: 12px; text-align:
   function showError(error, fileName) {
     const box = $("message");
     const known = error instanceof LV.LvError;
+    box.className = "message";
     box.replaceChildren(
       el("strong", "", fileName ? `„${fileName}“ konnte nicht geöffnet werden.` : "Das hat nicht geklappt."),
       el("div", "", known ? error.message : `Unerwarteter Fehler: ${error.message || error}`),
@@ -1111,15 +1130,24 @@ footer { padding: 16px 24px; color: var(--ink-300); font-size: 12px; text-align:
 
   // ------------------------------------------------------------------ files
 
+  const LARGE = 2 * 1024 * 1024;
+
   async function open(file, target) {
     try {
-      const model = LV.loadLv(new Uint8Array(await file.arrayBuffer()), file.name);
+      const data = new Uint8Array(await file.arrayBuffer());
+      if (data.length > LARGE) {
+        const box = $("message");
+        box.className = "message busy";
+        box.replaceChildren(el("div", "", `„${file.name}“ wird gelesen …`));
+        box.hidden = false;
+        // Let the browser draw the message before the page is busy.
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      }
+      const model = LV.loadLv(data, file.name);
+      if (data.length > LARGE) clearError();
       if (target === "view") showLv(model);
       else {
-        state[target] = model;
-        $(`name-${target}`).textContent =
-          [LV.bidderName(model), model.typeName, model.head.bidder ? model.fileName : "", `${model.positions.length} Positionen`]
-            .filter(Boolean).join(" · ");
+        setSlot(target, model);
         showComparison();
       }
       return true;
@@ -1135,10 +1163,15 @@ footer { padding: 16px 24px; color: var(--ink-300); font-size: 12px; text-align:
     if (!list.length) return;
     clearError();
     if (target === "view") {
-      await open(list[0], "view");
-      return;
+      if (list.length === 1) {
+        await open(list[0], "view");
+        return;
+      }
+      selectTab("compare");
+      target = null;
     }
     const slots = list.length > 1 ? ["a", "b"] : [target || (state.a ? "b" : "a")];
+    if (list.length > 1) state.a = state.b = null;
     for (let i = 0; i < slots.length; i++) {
       if (!await open(list[i], slots[i])) break;
     }
@@ -1159,6 +1192,17 @@ footer { padding: 16px 24px; color: var(--ink-300); font-size: 12px; text-align:
     $("compare").hidden = tab !== "compare";
     $("tab-view").setAttribute("aria-selected", String(tab === "view"));
     $("tab-compare").setAttribute("aria-selected", String(tab === "compare"));
+    const viewed = state.view;
+    if (tab === "compare" && !state.a && !state.b && viewed && viewed.positions.some((p) => p.price !== null)) {
+      setSlot("a", viewed);
+    }
+  }
+
+  function setSlot(target, model) {
+    state[target] = model;
+    $(`name-${target}`).textContent =
+      [LV.bidderName(model), model.typeName, model.head.bidder ? model.fileName : "", `${model.positions.length} Positionen`]
+        .filter(Boolean).join(" · ");
   }
 
   function download(sheets, name) {
@@ -1197,9 +1241,10 @@ footer { padding: 16px 24px; color: var(--ink-300); font-size: 12px; text-align:
     $("stats").replaceChildren(
       statCard(`Gesamtpreis netto (${h.currency})`, t.headline === null ? "–" : money(t.headline),
         t.headline === null ? "Die Datei enthält keine Preise." :
-          t.net === null ? "aus den Positionen berechnet" : t.discount ? `inkl. Nachlässe/Aufschläge ${signed(t.discount)}` : "laut Datei"),
+          t.net === null ? "aus den Positionen berechnet" :
+            LV.adjustment(model) ? `inkl. Nachlässe/Aufschläge ${signed(LV.adjustment(model))}` : "laut Datei"),
       statCard(`Inkl. USt (${h.currency})`, t.gross === null ? "–" : money(t.gross), t.gross === null ? "nicht in der Datei" : "laut Datei"),
-      statCard("Positionen", counted.toLocaleString("de-DE"), `${model.positions.filter((p) => p.type === "eventual").length} Eventual-, ${model.positions.filter((p) => p.type === "wahl").length} Wahlpositionen`),
+      statCard("Positionen", counted.toLocaleString("de-DE"), `Eventual: ${model.positions.filter((p) => p.type === "eventual").length} · Wahl: ${model.positions.filter((p) => p.type === "wahl").length}`),
       statCard("Prüfhinweise", model.warnings.length.toLocaleString("de-DE"), model.warnings.length ? "siehe unten" : "Rechnerisch nichts aufgefallen"));
     const meta = $("meta");
     meta.replaceChildren();
@@ -1357,6 +1402,9 @@ footer { padding: 16px 24px; color: var(--ink-300); font-size: 12px; text-align:
     }
     $("detail").replaceChildren(...parts);
     $("detail").scrollTop = 0;
+    if (globalThis.matchMedia && globalThis.matchMedia("(max-width: 900px)").matches) {
+      $("detail").scrollIntoView({ block: "start" });
+    }
   }
 
   function showGroup(node) {

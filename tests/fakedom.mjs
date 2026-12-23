@@ -123,7 +123,7 @@ export function page() {
   body.page = document;
   const blobs = [];
   const url = { createObjectURL: (blob) => `blob:${blobs.push(blob) - 1}`, revokeObjectURL() {} };
-  new Function("document", "URL", "setTimeout", script("lv-ui"))(document, url, () => 0);
+  new Function("document", "URL", "setTimeout", script("lv-ui"))(document, url, (fn, ms) => ms < 1000 && setImmediate(fn));
   const $ = (id) => document.getElementById(id);
   const ui = globalThis.LVUI;
   return { document, $, ui, blobs };
