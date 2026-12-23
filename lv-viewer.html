@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<!-- Nothing may be loaded or sent: no network, no external files. -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LV-Viewer</title>
+<style>
+/* Ember, light theme. Fonts fall back to what the computer has: nothing is downloaded. */
+:root {
+  --font-sans: "Geist", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, Consolas, "SFMono-Regular", Menlo, monospace;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --bg-000: #f4f4f3;
+  --bg-200: #ffffff;
+  --bg-300: #ebebea;
+  --line-100: #e6e6e4;
+  --line-200: #d4d4d2;
+  --ink-100: #141414;
+  --ink-200: #525252;
+  --ink-300: #6b6b6b;
+  --ink-400: #a3a3a3;
+  --ember: #b8481a;
+  --ember-hover: #a03e15;
+  --ember-soft: #fbeee7;
+  --on-ember: #ffffff;
+  --positive: #18794e;
+  --negative: #b42f2f;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background: var(--bg-200); color: var(--ink-100);
+  font: 400 14px/20px var(--font-sans); font-variant-numeric: tabular-nums;
+}
+h1 { margin: 0; font: 500 22px/28px var(--font-sans); letter-spacing: -0.01em; }
+h2 { margin: 0 0 12px; font: 500 15px/20px var(--font-sans); }
+h3, h4 { margin: 16px 0 8px; font: 500 14px/20px var(--font-sans); }
+p { margin: 0 0 8px; }
+.muted { color: var(--ink-300); }
+.label {
+  margin: 0 0 4px; font: 500 11px/16px var(--font-sans); letter-spacing: .06em;
+  text-transform: uppercase; color: var(--ink-300);
+}
+.top {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 16px;
+  padding: 12px 24px; border-bottom: 1px solid var(--line-100);
+}
+.brand { display: flex; align-items: center; gap: 8px; font: 500 15px/20px var(--font-sans); }
+.mark { width: 10px; height: 10px; border-radius: 3px; background: var(--ember); }
+.local { margin-left: auto; color: var(--ink-300); font-size: 13px; }
+.tabs {
+  display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-md);
+  background: var(--bg-000); border: 1px solid var(--line-100);
+}
+.tab {
+  height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent;
+  color: var(--ink-300); font: 500 13px/18px var(--font-sans); cursor: pointer;
+}
+.tab[aria-selected="true"] { background: var(--bg-300); color: var(--ink-100); }
+main { max-width: 1400px; margin: 0 auto; padding: 24px; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 16px;
+  border-radius: var(--radius-md); border: 1px solid var(--line-200); background: var(--bg-200);
+  color: var(--ink-100); font: 500 14px/20px var(--font-sans); cursor: pointer; white-space: nowrap;
+  transition: background-color 120ms ease;
+}
+.btn:hover { background: var(--bg-300); }
+.btn.primary { background: var(--ember); border-color: var(--ember); color: var(--on-ember); }
+.btn.primary:hover { background: var(--ember-hover); }
+.btn.small { height: 28px; padding: 0 12px; font-size: 13px; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--ember); outline-offset: 2px;
+}
+input[type="search"], select {
+  height: 36px; padding: 0 12px; border-radius: var(--radius-md); border: 1px solid var(--line-200);
+  background: var(--bg-200); color: var(--ink-100); font: 400 14px/20px var(--font-sans);
+}
+input[type="search"] { flex: 1; min-width: 200px; }
+.card {
+  background: var(--bg-200); border: 1px solid var(--line-100); border-radius: var(--radius-lg);
+  padding: 16px; margin-bottom: 16px;
+}
+details.card > summary { cursor: pointer; font-weight: 500; }
+details.card[open] > summary { margin-bottom: 12px; }
+.message {
+  margin-bottom: 16px; padding: 12px 16px; border: 1px solid var(--line-200);
+  border-left: 3px solid var(--negative); border-radius: var(--radius-md);
+}
+.message strong { display: block; font-weight: 500; }
+.drop {
+  max-width: 560px; margin: 64px auto; padding: 48px 32px; text-align: center;
+  border: 1px dashed var(--line-200); border-radius: var(--radius-lg);
+}
+.drop p { color: var(--ink-200); margin: 12px 0 20px; }
+body.dragging .drop, body.dragging .slot { border-color: var(--ember); background: var(--ember-soft); }
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+.head > div:first-child { flex: 1; min-width: 240px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.stats .card { margin: 0; }
+.stat { font: 500 24px/32px var(--font-sans); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.stat-note { color: var(--ink-300); font-size: 12px; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 24px; margin: 0; }
+dt { color: var(--ink-300); }
+dd { margin: 0; overflow-wrap: anywhere; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+.detail { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
+@media (max-width: 900px) {
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .detail { position: static; max-height: none; }
+}
+ul.tree { list-style: none; margin: 0; padding: 0; }
+ul.tree ul.tree { padding-left: 16px; }
+.row {
+  display: grid; grid-template-columns: 16px minmax(72px, max-content) minmax(0, 1fr) max-content max-content;
+  gap: 8px; align-items: baseline; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--radius-sm);
+  border-bottom: 1px solid var(--line-100); background: transparent; color: inherit; font: inherit;
+  text-align: left; cursor: pointer;
+}
+.row:hover { background: var(--bg-000); }
+.row[aria-current="true"] { background: var(--bg-300); }
+.row .chevron { color: var(--ink-300); font-size: 11px; }
+.row .code { font-family: var(--font-mono); font-size: 13px; color: var(--ink-200); }
+.row .title { overflow-wrap: anywhere; }
+.row.group .title { font-weight: 500; }
+.row .qty { color: var(--ink-300); font-size: 13px; text-align: right; }
+.row .amount { min-width: 96px; text-align: right; }
+.row .snippet { grid-column: 3 / -1; color: var(--ink-300); font-size: 12px; overflow-wrap: anywhere; }
+.badge {
+  display: inline-block; margin-left: 8px; padding: 0 8px; border: 1px solid var(--line-200);
+  border-radius: 999px; color: var(--ink-200); font: 500 11px/18px var(--font-sans); white-space: nowrap;
+}
+.badge.warn { border-color: transparent; background: var(--ember-soft); color: var(--ember); }
+.richtext p { margin: 0 0 8px; }
+.richtext table { border-collapse: collapse; margin: 8px 0; }
+.richtext td { border: 1px solid var(--line-200); padding: 4px 8px; vertical-align: top; }
+.gap { border-bottom: 1px solid var(--ink-400); background: var(--bg-000); padding: 0 4px; }
+.scroll { overflow-x: auto; }
+table.data { width: 100%; border-collapse: collapse; }
+table.data th {
+  padding: 6px 8px; border-bottom: 1px solid var(--line-200); color: var(--ink-300);
+  font: 500 12px/16px var(--font-sans); text-align: left; white-space: nowrap;
+}
+table.data td { padding: 6px 8px; border-bottom: 1px solid var(--line-100); vertical-align: top; }
+table.data .num { text-align: right; white-space: nowrap; }
+table.data tr.clickable { cursor: pointer; }
+table.data tr.clickable:hover { background: var(--bg-000); }
+table.data tr.total td { font-weight: 500; border-top: 1px solid var(--line-200); }
+table.data button.link {
+  padding: 0; border: 0; background: none; color: inherit; font: 13px/20px var(--font-mono); cursor: pointer;
+}
+.lower { color: var(--positive); font-weight: 500; }
+.up { color: var(--negative); }
+.down { color: var(--positive); }
+.sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.slot { margin: 0; }
+.slot .file { overflow-wrap: anywhere; min-height: 40px; }
+ul.notes { margin: 0 0 16px; padding-left: 20px; color: var(--ink-200); }
+footer { padding: 16px 24px; color: var(--ink-300); font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark"></span>LV-Viewer</div>
+  <div class="tabs" role="tablist">
+    <button type="button" class="tab" id="tab-view" role="tab" aria-selected="true">Ansehen</button>
+    <button type="button" class="tab" id="tab-compare" role="tab" aria-selected="false">Vergleichen</button>
+  </div>
+  <span class="local">Alles bleibt auf diesem Computer.</span>
+</header>
+<main>
+  <div id="message" class="message" role="alert" hidden="hidden"></div>
+
+  <section id="view">
+    <div id="view-empty" class="drop">
+      <h1>Leistungsverzeichnis öffnen</h1>
+      <p>Eine ONLV-Datei (ÖNORM A 2063) hierher ziehen oder auswählen. Sie wird nur in diesem Fenster gelesen.</p>
+      <button type="button" class="btn primary" id="open-view">Datei öffnen</button>
+    </div>
+    <div id="view-loaded" hidden="hidden">
+      <div class="head">
+        <div><h1 id="lv-title"></h1><p class="muted" id="lv-subtitle"></p></div>
+        <div class="actions">
+          <button type="button" class="btn" id="open-other">Andere Datei</button>
+          <button type="button" class="btn primary" id="export-view">Excel-Export</button>
+        </div>
+      </div>
+      <div class="stats" id="stats"></div>
+      <details class="card" id="meta-card"><summary>Kopfdaten</summary><dl id="meta"></dl></details>
+      <details class="card" id="warnings-card" hidden="hidden"><summary id="warnings-title"></summary><ul id="warnings"></ul></details>
+      <div class="split">
+        <div class="card">
+          <div class="toolbar">
+            <input type="search" id="search" aria-label="Positionen durchsuchen" placeholder="Suchen: Nummer, Stichwort, Text" />
+            <button type="button" class="btn small" id="expand">Alle aufklappen</button>
+            <button type="button" class="btn small" id="collapse">Zuklappen</button>
+          </div>
+          <p class="muted" id="search-info" hidden="hidden"></p>
+          <div id="tree"></div>
+        </div>
+        <aside class="card detail" id="detail"></aside>
+      </div>
+    </div>
+  </section>
+
+  <section id="compare" hidden="hidden">
+    <div class="slots">
+      <div class="card slot">
+        <p class="label">Angebot A</p>
+        <p class="file" id="name-a">Noch keine Datei</p>
+        <button type="button" class="btn" id="open-a">Datei A wählen</button>
+      </div>
+      <div class="card slot">
+        <p class="label">Angebot B</p>
+        <p class="file" id="name-b">Noch keine Datei</p>
+        <button type="button" class="btn" id="open-b">Datei B wählen</button>
+      </div>
+    </div>
+    <p class="muted" id="compare-hint">Zwei Angebote zum selben Leistungsverzeichnis wählen. Beide Dateien können auch zusammen ins Fenster gezogen werden.</p>
+    <div id="compare-result" hidden="hidden">
+      <div class="head">
+        <div><h1>Vergleich</h1></div>
+        <div class="actions">
+          <button type="button" class="btn" id="swap">A und B tauschen</button>
+          <button type="button" class="btn primary" id="export-compare">Excel-Export</button>
+        </div>
+      </div>
+      <div class="stats" id="compare-stats"></div>
+      <ul class="notes" id="compare-notes"></ul>
+      <div class="card"><h2>Summen je Gruppe</h2><div class="scroll"><table class="data" id="group-table"></table></div></div>
+      <div class="card">
+        <div class="toolbar">
+          <input type="search" id="compare-search" aria-label="Vergleich durchsuchen" placeholder="Suchen: Nummer oder Stichwort" />
+          <select id="compare-filter" aria-label="Filter">
+            <option value="all">Alle Positionen</option>
+            <option value="price">Nur mit Preisunterschied</option>
+            <option value="flags">Nur mit Hinweisen</option>
+          </select>
+          <select id="compare-sort" aria-label="Sortierung">
+            <option value="code">Nach Positionsnummer</option>
+            <option value="diff">Größte Differenz zuerst</option>
+          </select>
+        </div>
+        <p class="muted" id="compare-count"></p>
+        <div class="scroll"><table class="data" id="compare-table"></table></div>
+        <button type="button" class="btn" id="compare-more" hidden="hidden">Weitere anzeigen</button>
+      </div>
+    </div>
+  </section>
+  <input type="file" id="file-input" accept=".onlv,.xml" multiple="multiple" hidden="hidden" />
+</main>
+<footer>LV-Viewer 1.0 · MIT-Lizenz · liest ONLV nach ÖNORM A 2063 (Ausgaben 2009, 2015, 2021) · kein Produkt von Austrian Standards · ohne Gewähr</footer>
+
+<script id="lv-core">
+"use strict";
+// Reading, comparing and exporting. No DOM here, so it also runs in the tests.
+(function (global) {
+  const MAX_BYTES = 150 * 1024 * 1024;
+  const MAX_DEPTH = 200;
+  const VERSIONS = ["2021-03-01", "2015-07-15", "2009-06-01"];
+  const LV_TYPES = {
+    "entwurfs-lv": "Entwurfs-LV",
+    "kostenschaetzungs-lv": "Kostenschätzungs-LV",
+    "ausschreibungs-lv": "Ausschreibungs-LV",
+    "angebots-lv": "Angebots-LV",
+    "alternativangebots-lv": "Alternativangebot",
+    "abaenderungsangebot-lv": "Abänderungsangebot",
+    "vertrags-lv": "Vertrags-LV",
+    "abrechnungs-lv": "Abrechnungs-LV",
+    "zusatzangebots-lv": "Zusatzangebot",
+    "vertragsanpassungs-lv": "Vertragsanpassung",
+  };
+  const OTHER_ROOTS = {
+    onlb: "ein Leistungsbuch (ONLB)",
+    onre: "eine Abrechnung (ONRE)",
+    onpr: "eine Preisdatei zu einem Leistungsbuch (ONPR)",
+    onix: "ein Indexkatalog (ONIX)",
+    onbaek: "ein Elementkatalog (ONBAEK)",
+    onaek: "ein Elementkatalog (ONAEK)",
+    onbpek: "ein Projekt-Elementkatalog (ONBPEK)",
+    onpek: "ein Projekt-Elementkatalog (ONPEK)",
+    onbpel: "eine Elementliste (ONBPEL)",
+    onbgs: "eine Parameter- und Gliederungsdatei (ONBGS)",
+  };
+
+  class LvError extends Error {
+    constructor(message, hint) {
+      super(message);
+      this.name = "LvError";
+      this.hint = hint || "";
+    }
+  }
+
+  // ---------------------------------------------------------------- reading
+
+  function decodeBytes(bytes) {
+    if (!bytes.length) throw new LvError("Die Datei ist leer.", "Bitte die Datei neu aus dem AVA-Programm exportieren.");
+    if (bytes.length > MAX_BYTES) {
+      throw new LvError("Die Datei ist größer als 150 MB.", "So große Dateien kann der Browser nicht verarbeiten.");
+    }
+    if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
+      throw new LvError("Das ist eine gepackte Datei (ZIP, Excel oder Word), keine ONLV-Datei.",
+        "Ein ZIP zuerst entpacken und dann die Datei mit der Endung .onlv öffnen.");
+    }
+    if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) {
+      throw new LvError("Das ist eine PDF-Datei, keine ONLV-Datei.",
+        "Bitte beim Absender die Datenträger-Datei (.onlv) anfordern.");
+    }
+    let encoding = "utf-8";
+    if (bytes[0] === 0xff && bytes[1] === 0xfe) encoding = "utf-16le";
+    else if (bytes[0] === 0xfe && bytes[1] === 0xff) encoding = "utf-16be";
+    else {
+      let head = "";
+      for (let i = 0; i < Math.min(bytes.length, 200); i++) head += String.fromCharCode(bytes[i]);
+      const found = head.match(/<\?xml[^>]*?encoding\s*=\s*["']([A-Za-z0-9._-]+)["']/);
+      if (found) encoding = found[1].toLowerCase();
+    }
+    try {
+      return new TextDecoder(encoding, { fatal: true }).decode(bytes);
+    } catch (error) {
+      throw new LvError(`Die Datei lässt sich nicht als ${encoding.toUpperCase()} lesen.`,
+        "Sie ist beschädigt oder falsch kodiert. Bitte neu exportieren.");
+    }
+  }
+
+  const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+
+  function parseXml(text) {
+    let pos = 0;
+    const fail = (message, at = pos) => {
+      const before = text.slice(0, at).split("\n");
+      throw new LvError(
+        `Die Datei ist beschädigt oder unvollständig (Zeile ${before.length}, Spalte ${before[before.length - 1].length + 1}): ${message}`,
+        "Bitte die Datei noch einmal aus dem AVA-Programm exportieren.");
+    };
+    const decode = (raw, at) => raw.indexOf("&") < 0 ? raw : raw.replace(/&([^;&\s]*);?/g, (match, name) => {
+      if (match.endsWith(";")) {
+        if (Object.prototype.hasOwnProperty.call(ENTITIES, name)) return ENTITIES[name];
+        const number = /^#(?:x([0-9a-fA-F]+)|([0-9]+))$/.exec(name);
+        if (number) {
+          const code = number[1] ? parseInt(number[1], 16) : parseInt(number[2], 10);
+          if (code > 0 && code <= 0x10ffff) return String.fromCodePoint(code);
+        }
+      }
+      return fail(`Ungültiges Zeichen „${match.slice(0, 12)}“.`, at);
+    });
+
+    if (!text.trimStart().startsWith("<")) {
+      throw new LvError("Das ist keine XML-Datei.",
+        "Der Viewer liest ONLV-Dateien nach ÖNORM A 2063. Ältere Datenträger nach ÖNORM B 2063 werden nicht unterstützt.");
+    }
+    const startTag = /<([^\s/<>="']+)/y;
+    const attribute = /\s+([^\s=/<>"']+)\s*=\s*(?:"([^"<]*)"|'([^'<]*)')/y;
+    const startEnd = /\s*(\/?)>/y;
+    const endTag = /<\/([^\s/<>]+)\s*>/y;
+    const stack = [];
+    let root = null;
+    while (pos < text.length) {
+      const next = text.indexOf("<", pos);
+      const end = next < 0 ? text.length : next;
+      if (end > pos) {
+        const raw = text.slice(pos, end);
+        if (stack.length) stack[stack.length - 1].c.push(decode(raw, pos));
+        else if (raw.trim()) fail("Text außerhalb des Wurzelelements.");
+      }
+      if (next < 0) break;
+      pos = next;
+      const skip = (open, close, what) => {
+        const found = text.indexOf(close, pos + open.length);
+        if (found < 0) fail(`${what} ist nicht geschlossen.`);
+        const content = text.slice(pos + open.length, found);
+        pos = found + close.length;
+        return content;
+      };
+      if (text.startsWith("<!--", pos)) skip("<!--", "-->", "Ein Kommentar");
+      else if (text.startsWith("<![CDATA[", pos)) {
+        if (!stack.length) fail("Text außerhalb des Wurzelelements.");
+        stack[stack.length - 1].c.push(skip("<![CDATA[", "]]>", "Ein CDATA-Abschnitt"));
+      } else if (text.startsWith("<?", pos)) skip("<?", "?>", "Eine Verarbeitungsanweisung");
+      else if (text.startsWith("<!", pos)) fail("DOCTYPE-Angaben werden aus Sicherheitsgründen nicht gelesen.");
+      else if (text[pos + 1] === "/") {
+        endTag.lastIndex = pos;
+        const found = endTag.exec(text);
+        if (!found) fail("Unvollständiges Ende-Element.");
+        const node = stack.pop();
+        if (!node || node.q !== found[1]) {
+          fail(`Das Ende-Element </${found[1]}> passt nicht${node ? ` zu <${node.q}>` : ""}.`);
+        }
+        pos = endTag.lastIndex;
+      } else {
+        startTag.lastIndex = pos;
+        const found = startTag.exec(text);
+        if (!found) fail("Unvollständiges Element.");
+        const q = found[1];
+        const node = { n: q.slice(q.indexOf(":") + 1), q, a: Object.create(null), c: [] };
+        let at = startTag.lastIndex;
+        for (;;) {
+          attribute.lastIndex = at;
+          const pair = attribute.exec(text);
+          if (!pair) break;
+          node.a[pair[1]] = decode(pair[2] !== undefined ? pair[2] : pair[3], at);
+          at = attribute.lastIndex;
+        }
+        startEnd.lastIndex = at;
+        const close = startEnd.exec(text);
+        if (!close) fail(`Das Element <${q}> ist unvollständig.`);
+        if (stack.length) stack[stack.length - 1].c.push(node);
+        else if (root) fail("Mehr als ein Wurzelelement.");
+        else root = node;
+        if (!close[1]) {
+          stack.push(node);
+          if (stack.length > MAX_DEPTH) fail("Die Elemente sind zu tief verschachtelt.");
+        }
+        pos = startEnd.lastIndex;
+      }
+    }
+    if (stack.length) fail(`Das Ende der Datei fehlt: <${stack[stack.length - 1].q}> ist nicht geschlossen.`, text.length);
+    if (!root) fail("Die Datei enthält keine Daten.");
+    return root;
+  }
+
+  // ------------------------------------------------------------ xml helpers
+
+  const kids = (node, name) => node ? node.c.filter((c) => typeof c !== "string" && c.n === name) : [];
+  const kid = (node, ...names) => {
+    for (const name of names) node = node ? node.c.find((c) => typeof c !== "string" && c.n === name) : null;
+    return node || null;
+  };
+  const content = (node) => !node ? "" : node.c.map((c) => typeof c === "string" ? c : content(c)).join("");
+  const val = (node, ...names) => content(kid(node, ...names)).replace(/\s+/g, " ").trim();
+
+  const BLOCKS = new Set(["p", "h1", "h2", "h3", "ul", "ol", "li", "table", "tr"]);
+  const GAPS = new Set(["al", "bl", "blo", "rw"]);
+
+  // Text of a formatted memo. skipBidder replaces the bidder's entries, so that
+  // two offers can be checked for changes to the tender text itself.
+  function plainText(node, skipBidder) {
+    if (!node) return "";
+    let out = "";
+    const walk = (element) => {
+      for (const child of element.c) {
+        if (typeof child === "string") { out += child.replace(/\s+/g, " "); continue; }
+        if (child.n === "br") { out += "\n"; continue; }
+        if (skipBidder && (child.n === "bl" || child.n === "blo")) { out += "▢"; continue; }
+        const block = BLOCKS.has(child.n);
+        if (block && out && !out.endsWith("\n")) out += "\n";
+        if (child.n === "li") out += "• ";
+        walk(child);
+        if (child.n === "td") out += "\t";
+        if (block && !out.endsWith("\n")) out += "\n";
+      }
+    };
+    walk(node);
+    return out.replace(/ {2,}/g, " ").replace(/[ \t]+\n/g, "\n").replace(/\n +/g, "\n").trim();
+  }
+
+  function gapsOf(node, out = []) {
+    if (!node) return out;
+    for (const child of node.c) {
+      if (typeof child === "string") continue;
+      if (GAPS.has(child.n)) {
+        out.push({ tag: child.n, kennung: child.a.kennung || "", text: content(child).replace(/\s+/g, " ").trim() });
+      } else gapsOf(child, out);
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- numbers
+
+  // Decimal text to an integer count of hundredths, without floating point.
+  function hundredths(text) {
+    const found = /^\s*([+-])?(\d*)(?:\.(\d*))?\s*$/.exec(text || "");
+    if (!found || (!found[2] && !found[3])) return null;
+    const fraction = (found[3] || "") + "000";
+    const value = Number(found[2] || "0") * 100 + Number(fraction.slice(0, 2)) + (fraction[2] >= "5" ? 1 : 0);
+    return found[1] === "-" ? -value : value;
+  }
+
+  // Quantity and price in hundredths to a total in cents, rounded commercially.
+  function lineTotal(quantity, price) {
+    const product = BigInt(quantity) * BigInt(price);
+    const rounded = Number(((product < 0n ? -product : product) + 50n) / 100n);
+    return product < 0n ? -rounded : rounded;
+  }
+
+  const money = (cents) => cents === null || cents === undefined ? "" :
+    (cents / 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  // --------------------------------------------------------------- model
+
+  function contactName(node) {
+    if (!node) return "";
+    const firm = kid(node, "firma");
+    if (firm) return val(firm, "name");
+    const person = kid(node, "person");
+    return [val(person, "vorname"), val(person, "nachname")].filter(Boolean).join(" ");
+  }
+
+  function dateText(text) {
+    const found = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d:\d\d))?/.exec(text || "");
+    if (!found) return text || "";
+    return `${found[3]}.${found[2]}.${found[1]}` + (found[4] ? `, ${found[4]} Uhr` : "");
+  }
+
+  function titleOf(properties) {
+    return val(properties, "stichwort") ||
+      [val(properties, "stichwort-kurz"), val(properties, "stichwort-luecke")].filter(Boolean).join(" ");
+  }
+
+  function sumOf(node) {
+    if (!node) return null;
+    return {
+      sum: hundredths(val(node, "summe", "gesamt")),
+      net: hundredths(val(node, "summe-inkl-na", "gesamt")),
+      discount: kid(node, "nachlass") !== null,
+    };
+  }
+
+  function readPosition(properties, code, grundtext, model) {
+    const memo = kid(properties, "langtext");
+    const unit = val(properties, "einheit");
+    const price = kid(properties, "preis");
+    const pzzv = kid(properties, "pzzv");
+    const kind = pzzv ? pzzv.c.find((c) => typeof c !== "string") : null;
+    const type = (kind && {
+      normalposition_einer_variante: "variante", wahlposition: "wahl", eventualposition: "eventual",
+    }[kind.n]) || "normal";
+    const gaps = gapsOf(memo);
+    const position = {
+      kind: kid(properties, "einheit") || kid(properties, "lvmenge") ? "pos" : "wvb",
+      id: model.positions.length,
+      code,
+      title: titleOf(properties),
+      memo,
+      grundtext,
+      text: plainText(memo),
+      baseText: [grundtext ? plainText(grundtext, true) : "", plainText(memo, true)].filter(Boolean).join("\n"),
+      unit,
+      type,
+      variant: val(kind, "variantennummer"),
+      group: val(kind, "zz"),
+      essential: val(properties, "wesentlicheposition") === "W",
+      quantity: hundredths(val(properties, "lvmenge")),
+      // Tenders and drafts carry this mark on every position that has no price yet.
+      notOffered: kid(properties, "nichtangeboten") !== null &&
+        model.type !== "ausschreibungs-lv" && model.type !== "entwurfs-lv",
+      price: hundredths(val(price, "gesamt")),
+      price1: hundredths(val(price, "preisanteil1")),
+      price2: hundredths(val(price, "preisanteil2")),
+      total: hundredths(val(properties, "pospreis")),
+      gaps,
+      path: [],
+    };
+    // Optional and alternative positions are not part of the offer total.
+    position.counted = position.kind === "pos" && !position.notOffered && position.total !== null &&
+      (type === "normal" || type === "variante");
+    model.positions.push(position);
+    checkPosition(position, model);
+    return position;
+  }
+
+  function checkPosition(position, model) {
+    const warn = (text) => model.warnings.push({ text: `Position ${position.code}: ${text}`, id: position.id });
+    if (position.total !== null && position.quantity !== null && position.price !== null) {
+      const expected = lineTotal(position.quantity, position.price);
+      if (Math.abs(expected - position.total) > 1) {
+        warn(`Positionspreis ${money(position.total)} statt ${money(expected)} (Menge × Einheitspreis).`);
+      }
+    }
+    if (position.price !== null && position.price1 !== null && position.price2 !== null &&
+        Math.abs(position.price1 + position.price2 - position.price) > 1) {
+      warn("Die Preisanteile ergeben nicht den Einheitspreis.");
+    }
+  }
+
+  function group(kind, nr, code, title, memo) {
+    return { kind, nr, code, title, memo, children: [], total: null, stated: null, count: 0, discount: false };
+  }
+
+  function readBaseNumbers(list, prefix, parent, model) {
+    for (const number of kids(list, "grundtextnr")) {
+      const base = prefix.concat(number.a.nr || "??").join(".");
+      for (const entry of kids(number, "ungeteilteposition")) {
+        const code = base + (entry.a.mfv ? ` ${entry.a.mfv}` : "");
+        parent.children.push(readPosition(kid(entry, "pos-eigenschaften"), code, null, model));
+      }
+      const followers = kids(number, "folgeposition");
+      if (!followers.length) continue;
+      const memo = kid(number, "grundtext", "langtext");
+      const first = plainText(memo).split("\n")[0];
+      const node = group("gt", number.a.nr, base, first.length > 90 ? first.slice(0, 89) + "…" : first || "Grundtext", memo);
+      for (const entry of followers) {
+        const code = base + (entry.a.ftnr || "?") + (entry.a.mfv ? ` ${entry.a.mfv}` : "");
+        node.children.push(readPosition(kid(entry, "pos-eigenschaften"), code, memo, model));
+      }
+      parent.children.push(node);
+    }
+  }
+
+  const LEVELS = [
+    { kind: "hg", list: "hg-liste" },
+    { kind: "og", list: "og-liste" },
+    { kind: "lg", list: "lg-liste" },
+    { kind: "ulg", list: "ulg-liste" },
+  ];
+
+  function readLevel(container, level, prefix, model) {
+    const { kind, list } = LEVELS[level];
+    return kids(kid(container, list), kind).map((element) => {
+      const properties = kid(element, `${kind}-eigenschaften`);
+      const path = prefix.concat(element.a.nr || "??");
+      const node = group(kind, element.a.nr, path.join("."), val(properties, "ueberschrift"), kid(properties, "vorbemerkung"));
+      node.stated = sumOf(kid(element, `${kind}-summe`));
+      if (kind === "ulg") readBaseNumbers(kid(element, "positionen"), path, node, model);
+      else node.children = readLevel(element, level + 1, path, model);
+      return node;
+    });
+  }
+
+  // Sums, position counts and the path of group titles of every position.
+  function settle(node, path, model) {
+    if (node.kind === "pos" || node.kind === "wvb") {
+      node.path = path;
+      return { total: node.counted ? node.total : null, count: node.kind === "pos" ? 1 : 0, discount: false };
+    }
+    let total = null, count = 0, discount = false;
+    for (const child of node.children) {
+      const part = settle(child, path.concat(node), model);
+      if (part.total !== null) total = (total || 0) + part.total;
+      count += part.count;
+      discount = discount || part.discount;
+    }
+    node.total = total;
+    node.count = count;
+    node.discount = discount;
+    const stated = node.stated;
+    // A stated sum includes discounts given further down, so only compare without them.
+    if (stated && stated.sum !== null && total !== null && !discount && Math.abs(stated.sum - total) > 1) {
+      model.warnings.push({ text: `${node.kind.toUpperCase()} ${node.code}: Summe laut Datei ${money(stated.sum)}, aus den Positionen ${money(total)}.` });
+    }
+    return { total, count, discount: discount || Boolean(stated && stated.discount) };
+  }
+
+  function readLv(root, fileName) {
+    if (root.n !== "onlv") {
+      const known = Object.prototype.hasOwnProperty.call(OTHER_ROOTS, root.n) ? OTHER_ROOTS[root.n] : "";
+      throw new LvError(`Das ist ${known || `eine XML-Datei mit dem Wurzelelement <${root.n}>`}, kein Leistungsverzeichnis.`,
+        "Der Viewer öffnet nur ONLV-Dateien nach ÖNORM A 2063.");
+    }
+    const lv = root.c.find((c) => typeof c !== "string" && Object.prototype.hasOwnProperty.call(LV_TYPES, c.n));
+    if (!lv) {
+      throw new LvError("Die Datei enthält kein Leistungsverzeichnis.",
+        "Erwartet wird zum Beispiel ein Ausschreibungs-LV oder Angebots-LV.");
+    }
+    const model = { fileName, type: lv.n, typeName: LV_TYPES[lv.n], tree: [], positions: [], warnings: [] };
+    const namespace = Object.keys(root.a).filter((name) => name === "xmlns" || name.startsWith("xmlns:"))
+      .map((name) => /A2063\/(\d{4}-\d{2}-\d{2})/.exec(root.a[name])).find(Boolean);
+    model.version = namespace ? namespace[1] : "";
+    if (!VERSIONS.includes(model.version)) {
+      model.warnings.push({ text: `Unbekannte Ausgabe der ÖNORM A 2063${model.version ? ` (${model.version})` : ""}. Bitte die Angaben prüfen.` });
+    }
+
+    const head = kid(lv, "kenndaten");
+    const labels = kid(head, "preisanteilmodell", "preisanteile", "preisanteilbez");
+    model.head = {
+      project: val(head, "vorhaben"),
+      name: val(head, "lvbezeichnung"),
+      code: val(head, "lvcode"),
+      client: contactName(kid(head, "auftraggeber")),
+      bidder: contactName(kid(head, "bieter_auftragnehmer")),
+      bidderNumber: val(head, "bieternummer"),
+      priceDate: dateText(val(head, "preisbasis")),
+      deadline: dateText(val(head, "angebotsfrist")),
+      edited: dateText(val(head, "bearbeitungsstand")),
+      currency: val(head, "wkz") || "EUR",
+      part1: val(labels, "preisanteil1bez") || "Lohn",
+      part2: val(labels, "preisanteil2bez") || "Sonstiges",
+      program: val(root, "metadaten", "programmsystem"),
+    };
+
+    const body = lv.c.find((c) => typeof c !== "string" && /^gliederung-/.test(c.n));
+    if (!body) throw new LvError("Das Leistungsverzeichnis enthält keine Gliederung und keine Positionen.", "Bitte die Datei neu exportieren.");
+    const start = { "gliederung-hg": 0, "gliederung-og": 1, "gliederung-lg": 2 }[body.n];
+    if (start !== undefined) model.tree = readLevel(body, start, [], model);
+    else if (body.n === "gliederung-posfrei") {
+      for (const entry of kids(kid(body, "positionen"), "position")) {
+        model.tree.push(readPosition(kid(entry, "pos-eigenschaften"), entry.a.nr || "?", null, model));
+      }
+    } else throw new LvError(`Unbekannte Gliederung „${body.n}“.`, "Diese Datei kann der Viewer nicht lesen.");
+    if (!model.positions.length) {
+      model.warnings.push({ text: "Die Datei enthält keine Positionen." });
+    }
+
+    let total = null;
+    for (const node of model.tree) {
+      const part = settle(node, [], model);
+      if (part.total !== null) total = (total || 0) + part.total;
+    }
+    const overall = kid(lv, "summenormalausfuehrung");
+    model.totals = {
+      computed: total,
+      positions: hundredths(val(overall, "summe-des-lv")),
+      discount: hundredths(val(overall, "summe-nachlaesse")),
+      net: hundredths(val(overall, "gesamtpreis")),
+      gross: hundredths(val(overall, "angebotspreis")),
+    };
+    if (model.totals.positions !== null && total !== null && Math.abs(model.totals.positions - total) > 1) {
+      model.warnings.push({ text: `LV-Summe laut Datei ${money(model.totals.positions)}, aus den Positionen ${money(total)}.` });
+    }
+    // The stated net price includes discounts; without it the positions are added up.
+    model.totals.headline = model.totals.net !== null ? model.totals.net : total;
+
+    const seen = new Set();
+    for (const position of model.positions) {
+      if (seen.has(position.code)) model.warnings.push({ text: `Die Positionsnummer ${position.code} kommt mehrfach vor.`, id: position.id });
+      seen.add(position.code);
+      position.search = normalize([position.code, position.title, plainText(position.grundtext), position.text,
+        position.gaps.map((g) => g.text).join(" ")].join(" "));
+    }
+    return model;
+  }
+
+  function loadLv(bytes, fileName) {
+    return readLv(parseXml(decodeBytes(bytes)), fileName);
+  }
+
+  // ----------------------------------------------------------------- search
+
+  const normalize = (text) => String(text).toLowerCase()
+    .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/\s+/g, " ");
+
+  // Every word has to occur somewhere in the number, short text or long text.
+  function search(model, query) {
+    const words = normalize(query).split(" ").filter(Boolean);
+    if (!words.length) return [];
+    return model.positions.filter((p) => words.every((word) => p.search.includes(word)));
+  }
+
+  function snippet(position, query) {
+    const words = normalize(query).split(" ").filter(Boolean);
+    if (words.every((word) => normalize(`${position.code} ${position.title}`).includes(word))) return "";
+    const text = [plainText(position.grundtext), position.text].filter(Boolean).join(" ").replace(/\s+/g, " ");
+    const lower = text.toLowerCase();
+    let at = -1;
+    for (const word of query.toLowerCase().split(/\s+/).filter(Boolean)) {
+      at = lower.indexOf(word);
+      if (at >= 0) break;
+    }
+    if (at < 0) return text.slice(0, 120);
+    return (at > 50 ? "…" : "") + text.slice(Math.max(0, at - 50), at + 90) + (at + 90 < text.length ? "…" : "");
+  }
+
+  // ---------------------------------------------------------------- compare
+
+  function index(model) {
+    const map = new Map();
+    for (const position of model.positions) {
+      let key = position.code, n = 2;
+      while (map.has(key)) key = `${position.code} (${n++}.)`;
+      map.set(key, position);
+    }
+    return map;
+  }
+
+  const bidderEntries = (position) => position.gaps.filter((g) => g.tag === "bl" || g.tag === "blo").map((g) => g.text);
+
+  // The group a position is summed under: the Leistungsgruppe, if there is one.
+  function sectionOf(position) {
+    const lg = position.path.find((node) => node.kind === "lg");
+    return lg ? { code: lg.code, title: lg.title } : { code: "", title: "Ohne Gliederung" };
+  }
+
+  function compare(a, b) {
+    const left = index(a), right = index(b);
+    const collator = new Intl.Collator("de", { numeric: true });
+    const keys = [...new Set([...left.keys(), ...right.keys()])].sort(collator.compare);
+    const sections = new Map();
+    const sums = { a: 0, b: 0, commonA: 0, commonB: 0, common: 0, onlyA: 0, onlyB: 0 };
+    const count = { onlyA: 0, onlyB: 0, notOfferedA: 0, notOfferedB: 0, quantity: 0, text: 0, gap: 0, price: 0 };
+    const rows = keys.map((key) => {
+      const x = left.get(key) || null, y = right.get(key) || null, either = x || y;
+      const row = { key, a: x, b: y, title: either.title, unit: either.unit, flags: [], diff: null, percent: null };
+      const flag = (name, text) => { row.flags.push({ name, text }); if (name in count) count[name]++; };
+      if (!y) flag("onlyA", "nur in A");
+      if (!x) flag("onlyB", "nur in B");
+      if (x && y) {
+        if (x.notOffered) flag("notOfferedA", "A bietet nicht an");
+        if (y.notOffered) flag("notOfferedB", "B bietet nicht an");
+        if (x.quantity !== y.quantity) flag("quantity", "Menge abweichend");
+        if (x.unit !== y.unit) flag("unit", "Einheit abweichend");
+        if (x.type !== y.type) flag("type", "Positionsart abweichend");
+        if (normalize(x.title) !== normalize(y.title) || normalize(x.baseText) !== normalize(y.baseText)) flag("text", "Text abweichend");
+        if (normalize(bidderEntries(x).join("|")) !== normalize(bidderEntries(y).join("|"))) flag("gap", "Bieterangaben abweichend");
+        if (x.counted && y.counted) {
+          row.diff = y.total - x.total;
+          row.percent = x.total ? row.diff / Math.abs(x.total) : null;
+          sums.commonA += x.total;
+          sums.commonB += y.total;
+          sums.common++;
+          if (row.diff !== 0) count.price++;
+        }
+      }
+      const at = sectionOf(either);
+      if (!sections.has(at.code)) sections.set(at.code, { code: at.code, title: at.title, a: null, b: null });
+      const section = sections.get(at.code);
+      if (x && x.counted) { sums.a += x.total; section.a = (section.a || 0) + x.total; if (!y) sums.onlyA += x.total; }
+      if (y && y.counted) { sums.b += y.total; section.b = (section.b || 0) + y.total; if (!x) sums.onlyB += y.total; }
+      return row;
+    });
+
+    const notes = [];
+    const shared = rows.filter((row) => row.a && row.b).length;
+    const most = Math.max(a.positions.length, b.positions.length);
+    if (most && shared < most / 2) {
+      notes.push(`Die Dateien scheinen nicht zum selben LV zu gehören: nur ${shared} von ${most} Positionsnummern stimmen überein.`);
+    }
+    if (a.head.currency !== b.head.currency) notes.push(`Verschiedene Währungen: ${a.head.currency} und ${b.head.currency}. Die Beträge sind nicht vergleichbar.`);
+    for (const [model, letter] of [[a, "A"], [b, "B"]]) {
+      if (!model.positions.some((p) => p.price !== null)) notes.push(`Datei ${letter} enthält keine Preise (${model.typeName}).`);
+      if (model.warnings.length) notes.push(`Datei ${letter} hat ${model.warnings.length} Prüfhinweis(e), siehe „Ansehen“.`);
+    }
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    if (count.onlyA) notes.push(`${plural(count.onlyA, "Position", "Positionen")} nur in A (${money(sums.onlyA)}).`);
+    if (count.onlyB) notes.push(`${plural(count.onlyB, "Position", "Positionen")} nur in B (${money(sums.onlyB)}).`);
+    if (count.notOfferedA) notes.push(`A bietet ${plural(count.notOfferedA, "Position", "Positionen")} nicht an.`);
+    if (count.notOfferedB) notes.push(`B bietet ${plural(count.notOfferedB, "Position", "Positionen")} nicht an.`);
+    if (count.quantity) notes.push(`${plural(count.quantity, "Position", "Positionen")} mit abweichender Menge.`);
+    if (count.text) notes.push(`${plural(count.text, "Position", "Positionen")} mit abweichendem Ausschreibungstext.`);
+    if (count.gap) notes.push(`${plural(count.gap, "Position", "Positionen")} mit verschiedenen Bieterangaben.`);
+    return { a, b, rows, sums, count, notes, sections: [...sections.values()].sort((p, q) => collator.compare(p.code, q.code)) };
+  }
+
+  // ------------------------------------------------------------------ excel
+
+  const cell = (value, style) => ({ v: value, s: style || "" });
+  const amount = (cents, style) => cell(cents === null || cents === undefined ? "" : cents / 100, style || "money");
+  const headRow = (names) => names.map((name) => cell(name, "head"));
+  const TYPE_NAMES = { normal: "", variante: "Variante", wahl: "Wahlposition", eventual: "Eventualposition" };
+
+  function sheetsForLv(model) {
+    const h = model.head;
+    const rows = [headRow(["Pos.Nr.", "Ebene", "Stichwort", "Positionsart", "Menge", "EH", "Einheitspreis",
+      `EP ${h.part1}`, `EP ${h.part2}`, "Positionspreis", "Summe Gruppe", "Bieterangaben", "Langtext"])];
+    const walk = (node, depth) => {
+      if (node.kind === "pos" || node.kind === "wvb") {
+        const type = node.kind === "wvb" ? "Wählbare Vorbemerkung" : node.notOffered ? "nicht angeboten" : TYPE_NAMES[node.type];
+        rows.push([cell(node.code), cell("Pos"), cell(node.title, "wrap"), cell(type), amount(node.quantity), cell(node.unit),
+          amount(node.price), amount(node.price1), amount(node.price2), amount(node.total), cell(""),
+          cell(bidderEntries(node).filter(Boolean).join("; "), "wrap"), cell(node.text)]);
+        return;
+      }
+      rows.push([cell(node.code, "bold"), cell(node.kind.toUpperCase(), "bold"), cell(node.title, "bold"),
+        ...Array.from({ length: 7 }, () => cell("")), amount(node.total, "boldmoney"), cell(""), cell(plainText(node.memo))]);
+      node.children.forEach((child) => walk(child, depth + 1));
+    };
+    model.tree.forEach((node) => walk(node, 0));
+    const info = [headRow(["Angabe", "Wert"])];
+    for (const [name, value] of headEntries(model)) info.push([cell(name), cell(value)]);
+    info.push([cell("Summe der Positionen"), amount(model.totals.computed)]);
+    if (model.totals.discount !== null) info.push([cell("Nachlässe und Aufschläge"), amount(model.totals.discount)]);
+    if (model.totals.net !== null) info.push([cell("Gesamtpreis netto"), amount(model.totals.net)]);
+    if (model.totals.gross !== null) info.push([cell("Angebotspreis inkl. USt"), amount(model.totals.gross)]);
+    for (const warning of model.warnings) info.push([cell("Prüfhinweis"), cell(warning.text)]);
+    return [
+      { name: "LV", widths: [14, 8, 48, 18, 12, 8, 14, 14, 14, 16, 16, 30, 80], rows, filter: true },
+      { name: "Kopfdaten", widths: [28, 80], rows: info },
+    ];
+  }
+
+  function headEntries(model) {
+    const h = model.head;
+    return [
+      ["Datei", model.fileName], ["Art", model.typeName], ["Vorhaben", h.project], ["Leistungsverzeichnis", h.name],
+      ["LV-Code", h.code], ["Auftraggeber", h.client], ["Bieter", h.bidder], ["Bieternummer", h.bidderNumber],
+      ["Angebotsfrist", h.deadline], ["Preisbasis", h.priceDate], ["Bearbeitungsstand", h.edited],
+      ["Währung", h.currency], ["Erstellt mit", h.program], ["ÖNORM A 2063 Ausgabe", model.version.slice(0, 4)],
+    ].filter(([, value]) => value);
+  }
+
+  const bidderName = (model) => model.head.bidder || model.fileName;
+
+  function sheetsForCompare(result) {
+    const { a, b, sums } = result;
+    const overview = [headRow(["", "A", "B"]),
+      [cell("Datei"), cell(a.fileName), cell(b.fileName)],
+      [cell("Bieter"), cell(a.head.bidder), cell(b.head.bidder)],
+      [cell("Gesamtpreis netto"), amount(a.totals.headline), amount(b.totals.headline)],
+      [cell("Angebotspreis inkl. USt"), amount(a.totals.gross), amount(b.totals.gross)],
+      [cell("Summe der Positionen"), amount(sums.a), amount(sums.b)],
+      [cell(`Summe der ${sums.common} gemeinsam angebotenen Positionen`), amount(sums.commonA), amount(sums.commonB)],
+      [],
+      ...result.notes.map((note) => [cell(note)]),
+    ];
+    const rows = [headRow(["Pos.Nr.", "Stichwort", "EH", "Menge A", "EP A", "Preis A", "Menge B", "EP B", "Preis B",
+      "Differenz B − A", "Differenz %", "Hinweise", "Bieterangaben A", "Bieterangaben B"])];
+    for (const row of result.rows) {
+      const x = row.a, y = row.b;
+      rows.push([cell(row.key), cell(row.title, "wrap"), cell(row.unit),
+        amount(x && x.quantity), amount(x && x.price), amount(x && x.total),
+        amount(y && y.quantity), amount(y && y.price), amount(y && y.total),
+        amount(row.diff), cell(row.percent === null ? "" : row.percent, "percent"),
+        cell(typeFlags(row).concat(row.flags.map((f) => f.text)).join(", "), "wrap"),
+        cell(x ? bidderEntries(x).filter(Boolean).join("; ") : "", "wrap"),
+        cell(y ? bidderEntries(y).filter(Boolean).join("; ") : "", "wrap")]);
+    }
+    const groups = [headRow(["Gruppe", "Bezeichnung", "Summe A", "Summe B", "Differenz B − A"])];
+    for (const s of result.sections) {
+      groups.push([cell(s.code), cell(s.title), amount(s.a), amount(s.b), amount((s.b || 0) - (s.a || 0))]);
+    }
+    groups.push([cell("Summe", "bold"), cell("", "bold"), amount(sums.a, "boldmoney"), amount(sums.b, "boldmoney"),
+      amount(sums.b - sums.a, "boldmoney")]);
+    return [
+      { name: "Übersicht", widths: [52, 24, 24], rows: overview },
+      { name: "Vergleich", widths: [14, 48, 8, 12, 14, 16, 12, 14, 16, 16, 12, 36, 24, 24], rows, filter: true },
+      { name: "Gruppen", widths: [14, 48, 16, 16, 16], rows: groups },
+    ];
+  }
+
+  function typeFlags(row) {
+    const position = row.a || row.b;
+    return position.type === "eventual" ? ["Eventualposition (zählt nicht)"] :
+      position.type === "wahl" ? ["Wahlposition (zählt nicht)"] : [];
+  }
+
+  const xmlText = (value) => String(value)
+    // Characters that may not appear in XML at all.
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
+    .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+  const STYLE_IDS = { "": 0, head: 1, money: 2, bold: 3, boldmoney: 4, percent: 5, wrap: 6 };
+
+  function columnName(index) {
+    let name = "";
+    for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) name = String.fromCharCode(65 + ((n - 1) % 26)) + name;
+    return name;
+  }
+
+  function sheetXml(sheet) {
+    const out = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
+      '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>',
+      '<sheetFormatPr defaultRowHeight="15"/><cols>',
+      ...sheet.widths.map((width, i) => `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`),
+      "</cols><sheetData>"];
+    sheet.rows.forEach((row, r) => {
+      out.push(`<row r="${r + 1}">`);
+      row.forEach((item, c) => {
+        const at = columnName(c) + (r + 1);
+        const style = STYLE_IDS[item.s] ? ` s="${STYLE_IDS[item.s]}"` : "";
+        if (typeof item.v === "number" && Number.isFinite(item.v)) out.push(`<c r="${at}"${style}><v>${item.v}</v></c>`);
+        else if (item.v === "" || item.v === null || item.v === undefined) { if (style) out.push(`<c r="${at}"${style}/>`); }
+        else out.push(`<c r="${at}"${style} t="inlineStr"><is><t xml:space="preserve">${xmlText(String(item.v).slice(0, 32000))}</t></is></c>`);
+      });
+      out.push("</row>");
+    });
+    out.push("</sheetData>");
+    if (sheet.filter && sheet.rows.length > 1) {
+      out.push(`<autoFilter ref="A1:${columnName(sheet.widths.length - 1)}${sheet.rows.length}"/>`);
+    }
+    out.push("</worksheet>");
+    return out.join("");
+  }
+
+  const STYLES_XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts>' +
+    '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFF4F4F3"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+    '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="7">' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top"/></xf>' +
+    '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>' +
+    '<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf>' +
+    '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top"/></xf>' +
+    '<xf numFmtId="4" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1"><alignment vertical="top"/></xf>' +
+    '<xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
+    "</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>";
+
+  const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+
+  function crc32(bytes) {
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  // A ZIP archive without compression, which every spreadsheet program reads.
+  function zip(files) {
+    const encoder = new TextEncoder();
+    const parts = [], directory = [];
+    let offset = 0;
+    const record = (size, fields) => {
+      const view = new DataView(new ArrayBuffer(size));
+      let at = 0;
+      for (const [width, value] of fields) {
+        if (width === 2) view.setUint16(at, value, true);
+        else view.setUint32(at, value, true);
+        at += width;
+      }
+      return new Uint8Array(view.buffer);
+    };
+    for (const [name, text] of files) {
+      const nameBytes = encoder.encode(name), data = encoder.encode(text), crc = crc32(data);
+      // 0x800: names are UTF-8. 0x21: 1 January 1980, a fixed date.
+      const common = [[2, 20], [2, 0x800], [2, 0], [2, 0], [2, 0x21], [4, crc], [4, data.length], [4, data.length], [2, nameBytes.length], [2, 0]];
+      const local = record(30, [[4, 0x04034b50], ...common]);
+      parts.push(local, nameBytes, data);
+      directory.push(record(46, [[4, 0x02014b50], [2, 20], ...common, [2, 0], [2, 0], [2, 0], [4, 0], [4, offset]]), nameBytes);
+      offset += local.length + nameBytes.length + data.length;
+    }
+    const size = directory.reduce((sum, part) => sum + part.length, 0);
+    const end = record(22, [[4, 0x06054b50], [2, 0], [2, 0], [2, files.length], [2, files.length], [4, size], [4, offset], [2, 0]]);
+    const all = [...parts, ...directory, end];
+    const out = new Uint8Array(all.reduce((sum, part) => sum + part.length, 0));
+    let at = 0;
+    for (const part of all) { out.set(part, at); at += part.length; }
+    return out;
+  }
+
+  function makeXlsx(sheets) {
+    const declaration = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    const office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const files = [
+      ["[Content_Types].xml", declaration + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+        sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("") +
+        "</Types>"],
+      ["_rels/.rels", declaration + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        `<Relationship Id="rId1" Type="${office}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ["xl/workbook.xml", declaration + `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${office}"><sheets>` +
+        sheets.map((s, i) => `<sheet name="${xmlText(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("") +
+        "</sheets></workbook>"],
+      ["xl/_rels/workbook.xml.rels", declaration + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${office}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("") +
+        `<Relationship Id="rId${sheets.length + 1}" Type="${office}/styles" Target="styles.xml"/></Relationships>`],
+      ["xl/styles.xml", STYLES_XML],
+      ...sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s)]),
+    ];
+    return zip(files);
+  }
+
+  global.LV = {
+    LvError, decodeBytes, parseXml, readLv, loadLv, plainText, search, snippet, compare,
+    hundredths, lineTotal, money, headEntries, bidderName, typeFlags, sheetsForLv, sheetsForCompare, makeXlsx, crc32,
+  };
+})(globalThis);
+</script>
+
+<script id="lv-ui">
+"use strict";
+(function () {
+  const LV = globalThis.LV;
+  const $ = (id) => document.getElementById(id);
+  const PAGE = 500;
+  const state = { view: null, a: null, b: null, result: null, tab: "view", target: "view", shown: PAGE, open: new Set() };
+
+  // Text is only ever set as text, never as markup.
+  function el(tag, className, ...children) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    for (const child of children) {
+      if (child === null || child === undefined || child === "") continue;
+      node.append(typeof child === "object" ? child : document.createTextNode(String(child)));
+    }
+    return node;
+  }
+
+  function button(className, onClick, ...children) {
+    const node = el("button", className, ...children);
+    node.setAttribute("type", "button");
+    node.addEventListener("click", onClick);
+    return node;
+  }
+
+  const money = LV.money;
+  const signed = (cents) => cents === null ? "" : (cents > 0 ? "+" : cents < 0 ? "−" : "") + money(Math.abs(cents));
+  const percent = (value) => value === null ? "" :
+    (value > 0 ? "+" : value < 0 ? "−" : "") + (Math.abs(value) * 100).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " %";
+  const trend = (cents) => cents > 0 ? "up" : cents < 0 ? "down" : "";
+
+  function showError(error, fileName) {
+    const box = $("message");
+    const known = error instanceof LV.LvError;
+    box.replaceChildren(
+      el("strong", "", fileName ? `„${fileName}“ konnte nicht geöffnet werden.` : "Das hat nicht geklappt."),
+      el("div", "", known ? error.message : `Unerwarteter Fehler: ${error.message || error}`),
+      el("div", "muted", known ? error.hint : "Bitte die Datei prüfen und erneut versuchen."));
+    box.hidden = false;
+  }
+
+  const clearError = () => { $("message").hidden = true; };
+
+  // ------------------------------------------------------------------ files
+
+  async function open(file, target) {
+    try {
+      const model = LV.loadLv(new Uint8Array(await file.arrayBuffer()), file.name);
+      if (target === "view") showLv(model);
+      else {
+        state[target] = model;
+        $(`name-${target}`).textContent =
+          [LV.bidderName(model), model.typeName, model.head.bidder ? model.fileName : "", `${model.positions.length} Positionen`]
+            .filter(Boolean).join(" · ");
+        showComparison();
+      }
+      return true;
+    } catch (error) {
+      showError(error, file.name);
+      return false;
+    }
+  }
+
+  // Which slot each chosen or dropped file goes to.
+  async function take(files, target) {
+    const list = Array.from(files || []);
+    if (!list.length) return;
+    clearError();
+    if (target === "view") {
+      await open(list[0], "view");
+      return;
+    }
+    const slots = list.length > 1 ? ["a", "b"] : [target || (state.a ? "b" : "a")];
+    for (let i = 0; i < slots.length; i++) {
+      if (!await open(list[i], slots[i])) break;
+    }
+    if (list.length > 2) showError(new LV.LvError("Es werden zwei Angebote verglichen.", "Die übrigen Dateien wurden nicht geöffnet."));
+  }
+
+  function choose(target) {
+    state.target = target;
+    const input = $("file-input");
+    input.value = "";
+    input.click();
+  }
+
+  function selectTab(tab) {
+    state.tab = tab;
+    clearError();
+    $("view").hidden = tab !== "view";
+    $("compare").hidden = tab !== "compare";
+    $("tab-view").setAttribute("aria-selected", String(tab === "view"));
+    $("tab-compare").setAttribute("aria-selected", String(tab === "compare"));
+  }
+
+  function download(sheets, name) {
+    try {
+      const blob = new Blob([LV.makeXlsx(sheets)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const link = el("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = name.replace(/[\\/:*?"<>|]+/g, "_");
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  const stem = (name) => name.replace(/\.(onlv|xml)$/i, "");
+
+  // ------------------------------------------------------------------- view
+
+  function statCard(label, value, note) {
+    return el("div", "card", el("p", "label", label), el("div", "stat", value), el("div", "stat-note", note));
+  }
+
+  function showLv(model) {
+    state.view = model;
+    state.open = new Set();
+    const h = model.head;
+    $("view-empty").hidden = true;
+    $("view-loaded").hidden = false;
+    $("lv-title").textContent = h.name || h.project || model.fileName;
+    $("lv-subtitle").textContent = [model.typeName, h.project, h.bidder || h.client, model.fileName].filter(Boolean).join(" · ");
+    const t = model.totals;
+    const counted = model.positions.filter((p) => p.kind === "pos").length;
+    $("stats").replaceChildren(
+      statCard(`Gesamtpreis netto (${h.currency})`, t.headline === null ? "–" : money(t.headline),
+        t.headline === null ? "Die Datei enthält keine Preise." :
+          t.net === null ? "aus den Positionen berechnet" : t.discount ? `inkl. Nachlässe/Aufschläge ${signed(t.discount)}` : "laut Datei"),
+      statCard(`Inkl. USt (${h.currency})`, t.gross === null ? "–" : money(t.gross), t.gross === null ? "nicht in der Datei" : "laut Datei"),
+      statCard("Positionen", counted.toLocaleString("de-DE"), `${model.positions.filter((p) => p.type === "eventual").length} Eventual-, ${model.positions.filter((p) => p.type === "wahl").length} Wahlpositionen`),
+      statCard("Prüfhinweise", model.warnings.length.toLocaleString("de-DE"), model.warnings.length ? "siehe unten" : "Rechnerisch nichts aufgefallen"));
+    const meta = $("meta");
+    meta.replaceChildren();
+    for (const [name, value] of LV.headEntries(model)) meta.append(el("dt", "", name), el("dd", "", value));
+    $("warnings-card").hidden = !model.warnings.length;
+    $("warnings-title").textContent = `Prüfhinweise (${model.warnings.length})`;
+    const list = $("warnings");
+    list.replaceChildren();
+    for (const warning of model.warnings.slice(0, 200)) {
+      list.append(el("li", "", warning.id === undefined ? warning.text :
+        button("btn small", () => showPosition(model.positions[warning.id]), warning.text)));
+    }
+    if (model.warnings.length > 200) list.append(el("li", "muted", `… und ${model.warnings.length - 200} weitere (alle im Excel-Export).`));
+    $("search").value = "";
+    $("detail").replaceChildren(el("p", "muted", "Eine Position auswählen, um Text und Preise zu sehen."));
+    // A file with a single top group starts open.
+    if (model.tree.length === 1) state.open.add(model.tree[0].code);
+    renderTree();
+  }
+
+  function badges(position) {
+    const out = [];
+    if (position.kind === "wvb") out.push(el("span", "badge", "Vorbemerkung"));
+    if (position.type === "eventual") out.push(el("span", "badge", "Eventual"));
+    if (position.type === "wahl") out.push(el("span", "badge", "Wahl"));
+    if (position.type === "variante") out.push(el("span", "badge", `Variante ${position.variant}`));
+    if (position.essential) out.push(el("span", "badge", "wesentlich"));
+    if (position.notOffered) out.push(el("span", "badge warn", "nicht angeboten"));
+    return out;
+  }
+
+  function positionRow(position, extra) {
+    const quantity = position.quantity === null ? "" : `${money(position.quantity)} ${position.unit}`;
+    const row = button("row", () => showPosition(position, row),
+      el("span", "chevron"), el("span", "code", position.code),
+      el("span", "title", position.title, ...badges(position)),
+      el("span", "qty", quantity), el("span", "amount", money(position.total)),
+      extra ? el("span", "snippet", extra) : null);
+    return row;
+  }
+
+  function treeItem(node) {
+    if (node.kind === "pos" || node.kind === "wvb") return el("li", "", positionRow(node));
+    const item = el("li");
+    const chevron = el("span", "chevron");
+    const list = el("ul", "tree");
+    let built = false;
+    const apply = () => {
+      const open = state.open.has(node.code);
+      // Children are built when first shown, so large files stay quick.
+      if (open && !built) { node.children.forEach((child) => list.append(treeItem(child))); built = true; }
+      list.hidden = !open;
+      chevron.textContent = open ? "▾" : "▸";
+      head.setAttribute("aria-expanded", String(open));
+    };
+    const head = button("row group", () => {
+      if (!state.open.delete(node.code)) state.open.add(node.code);
+      apply();
+      showGroup(node);
+    }, chevron, el("span", "code", node.code), el("span", "title", node.title || `${node.kind.toUpperCase()} ${node.nr}`),
+    el("span", "qty", `${node.count} Pos.`), el("span", "amount", money(node.total)));
+    item.append(head, list);
+    apply();
+    return item;
+  }
+
+  function renderTree() {
+    const model = state.view;
+    const query = $("search").value.trim();
+    const info = $("search-info");
+    const list = el("ul", "tree");
+    if (query) {
+      const found = LV.search(model, query);
+      found.slice(0, PAGE).forEach((p) => list.append(el("li", "", positionRow(p, LV.snippet(p, query)))));
+      info.textContent = !found.length ? "Keine Position gefunden." :
+        found.length > PAGE ? `${found.length} Treffer, die ersten ${PAGE} werden gezeigt.` : `${found.length} Treffer`;
+    } else {
+      model.tree.forEach((node) => list.append(treeItem(node)));
+    }
+    info.hidden = !query;
+    $("expand").hidden = $("collapse").hidden = Boolean(query);
+    $("tree").replaceChildren(list);
+  }
+
+  function expandAll(open) {
+    state.open = new Set();
+    const walk = (node) => {
+      if (!node.children) return;
+      state.open.add(node.code);
+      node.children.forEach(walk);
+    };
+    if (open) state.view.tree.forEach(walk);
+    renderTree();
+  }
+
+  // Formatted text from the file, rebuilt with a fixed set of harmless elements.
+  function richText(memo) {
+    const MAP = new Map(Object.entries({ p: "p", h1: "h3", h2: "h4", h3: "h4", ul: "ul", ol: "ol", li: "li",
+      table: "table", tr: "tr", td: "td", br: "br", b: "b", i: "i", u: "u", tt: "code", sub: "sub", sup: "sup" }));
+    const GAP_NAMES = new Map([["al", "Ausschreiberlücke"], ["bl", "Bieterlücke"], ["blo", "Unechte Bieterlücke"],
+      ["rw", "Rechenwert"]]);
+    const convert = (source, into) => {
+      for (const child of source.c) {
+        if (typeof child === "string") {
+          const text = child.replace(/\s+/g, " ");
+          // White space between table rows and list items is not content.
+          if (text.trim() || !["table", "tr", "ul", "ol"].includes(source.n)) into.append(document.createTextNode(text));
+          continue;
+        }
+        if (GAP_NAMES.has(child.n)) {
+          const gap = el("span", "gap");
+          gap.setAttribute("title", GAP_NAMES.get(child.n));
+          convert(child, gap);
+          if (!gap.textContent.trim()) gap.append(document.createTextNode("……"));
+          into.append(gap);
+        } else if (MAP.has(child.n)) {
+          const node = document.createElement(MAP.get(child.n));
+          convert(child, node);
+          into.append(node);
+        } else convert(child, into);
+      }
+    };
+    const box = el("div", "richtext");
+    if (memo) convert(memo, box);
+    return box;
+  }
+
+  function markCurrent(row) {
+    if (state.current) state.current.setAttribute("aria-current", "false");
+    state.current = row || null;
+    if (row) row.setAttribute("aria-current", "true");
+  }
+
+  function showPosition(position, row) {
+    markCurrent(row);
+    const h = state.view.head;
+    const facts = el("dl");
+    const fact = (name, value) => { if (value) facts.append(el("dt", "", name), el("dd", "", value)); };
+    if (position.quantity !== null) fact("Menge", `${money(position.quantity)} ${position.unit}`);
+    fact("Einheitspreis", money(position.price));
+    fact(`davon ${h.part1}`, money(position.price1));
+    fact(`davon ${h.part2}`, money(position.price2));
+    fact("Positionspreis", money(position.total));
+    const parts = [el("p", "label", position.path.map((n) => n.title).filter(Boolean).join(" › ")),
+      el("h2", "", `${position.code}  ${position.title}`), el("p", "", ...badges(position)), facts];
+    const entries = position.gaps.filter((g) => g.tag === "bl" || g.tag === "blo");
+    if (entries.length) {
+      parts.push(el("h3", "", "Bieterangaben"), el("ul", "", ...entries.map((g) => el("li", "", g.text || "nicht ausgefüllt"))));
+    }
+    if (position.grundtext) parts.push(el("h3", "", "Grundtext"), richText(position.grundtext));
+    parts.push(el("h3", "", "Positionstext"), position.text ? richText(position.memo) : el("p", "muted", "Kein Langtext in der Datei."));
+    for (const node of position.path) {
+      if (node.kind === "gt" || !node.memo || !LV.plainText(node.memo)) continue;
+      parts.push(el("details", "", el("summary", "", `Vorbemerkung ${node.kind.toUpperCase()} ${node.code} ${node.title}`), richText(node.memo)));
+    }
+    $("detail").replaceChildren(...parts);
+    $("detail").scrollTop = 0;
+  }
+
+  function showGroup(node) {
+    markCurrent(null);
+    const parts = [el("h2", "", `${node.code}  ${node.title}`),
+      el("p", "muted", `${node.count} Positionen${node.total === null ? "" : ` · Summe ${money(node.total)}`}`)];
+    if (node.memo && LV.plainText(node.memo)) {
+      parts.push(el("h3", "", node.kind === "gt" ? "Grundtext" : "Vorbemerkung"), richText(node.memo));
+    }
+    $("detail").replaceChildren(...parts);
+  }
+
+  // ---------------------------------------------------------------- compare
+
+  function tableRow(cells, className, tag) {
+    return el("tr", className || "", ...cells.map((c) => {
+      const [value, cellClass] = Array.isArray(c) ? c : [c, ""];
+      return el(tag || "td", cellClass, value);
+    }));
+  }
+
+  function showComparison() {
+    const ready = Boolean(state.a && state.b);
+    $("compare-result").hidden = !ready;
+    $("compare-hint").hidden = ready;
+    if (!ready) return;
+    const result = state.result = LV.compare(state.a, state.b);
+    const { a, b, sums } = result;
+    const totalA = a.totals.headline, totalB = b.totals.headline;
+    const diff = totalA === null || totalB === null ? null : totalB - totalA;
+    const cheaper = diff === null ? "Ohne Preise" : diff === 0 ? "Beide gleich" : `${LV.bidderName(diff < 0 ? b : a)} ist günstiger`;
+    $("compare-stats").replaceChildren(
+      statCard(`A · ${LV.bidderName(a)}`, totalA === null ? "–" : money(totalA), `netto, ${a.totals.net === null ? "aus den Positionen" : "laut Datei"}`),
+      statCard(`B · ${LV.bidderName(b)}`, totalB === null ? "–" : money(totalB), `netto, ${b.totals.net === null ? "aus den Positionen" : "laut Datei"}`),
+      statCard("Differenz B − A", diff === null ? "–" : signed(diff),
+        diff === null || !totalA ? cheaper : `${percent(diff / Math.abs(totalA))} · ${cheaper}`),
+      statCard(`Nur gemeinsame ${sums.common} Positionen`, signed(sums.commonB - sums.commonA), `A ${money(sums.commonA)} · B ${money(sums.commonB)}`));
+    $("compare-notes").replaceChildren(...result.notes.map((note) => el("li", "", note)));
+    const groups = [tableRow(["Gruppe", "Bezeichnung", ["Summe A", "num"], ["Summe B", "num"], ["B − A", "num"]], "", "th")];
+    for (const s of result.sections) {
+      const delta = (s.b || 0) - (s.a || 0);
+      groups.push(tableRow([s.code, s.title, [money(s.a), "num"], [money(s.b), "num"], [signed(delta), `num ${trend(delta)}`]]));
+    }
+    groups.push(tableRow(["Summe der Positionen", "", [money(sums.a), "num"], [money(sums.b), "num"],
+      [signed(sums.b - sums.a), `num ${trend(sums.b - sums.a)}`]], "total"));
+    $("group-table").replaceChildren(...groups);
+    state.shown = PAGE;
+    renderRows();
+  }
+
+  function filteredRows() {
+    const filter = $("compare-filter").value || "all";
+    const words = $("compare-search").value.toLowerCase().split(/\s+/).filter(Boolean);
+    let rows = state.result.rows.filter((row) => {
+      if (filter === "price" && !(row.diff !== null && row.diff !== 0)) return false;
+      if (filter === "flags" && !row.flags.length) return false;
+      const text = `${row.key} ${row.title}`.toLowerCase();
+      return words.every((word) => text.includes(word));
+    });
+    if ($("compare-sort").value === "diff") {
+      const size = (row) => row.diff !== null ? Math.abs(row.diff) : -1;
+      rows = [...rows].sort((x, y) => size(y) - size(x));
+    }
+    return rows;
+  }
+
+  function compareDetail(row) {
+    const side = (letter, position) => {
+      const box = el("div", "", el("p", "label", `${letter} · ${LV.bidderName(state[letter.toLowerCase()])}`));
+      if (!position) { box.append(el("p", "muted", "Position fehlt.")); return box; }
+      box.append(el("p", "", position.title, ...badges(position)));
+      if (position.grundtext) box.append(richText(position.grundtext));
+      box.append(richText(position.memo));
+      return box;
+    };
+    const cell = el("td", "", el("div", "sides", side("A", row.a), side("B", row.b)));
+    cell.setAttribute("colspan", "9");
+    return el("tr", "", cell);
+  }
+
+  function renderRows() {
+    const rows = filteredRows();
+    const head = tableRow(["Pos.Nr.", "Stichwort", ["Menge", "num"], ["EP A", "num"], ["EP B", "num"],
+      ["Preis A", "num"], ["Preis B", "num"], ["B − A", "num"], "Hinweise"], "", "th");
+    const body = [head];
+    for (const row of rows.slice(0, state.shown)) {
+      const x = row.a, y = row.b, both = x && y && x.price !== null && y.price !== null;
+      const quantity = x && y && x.quantity !== y.quantity
+        ? `${money(x.quantity)} / ${money(y.quantity)} ${row.unit}`
+        : (x || y).quantity === null ? "" : `${money((x || y).quantity)} ${row.unit}`;
+      let detail = null;
+      const line = el("tr", "clickable");
+      const toggle = () => {
+        if (detail) { detail.remove(); detail = null; return; }
+        detail = compareDetail(row);
+        line.after(detail);
+      };
+      const open = button("link", () => {}, row.key);
+      open.setAttribute("title", "Texte nebeneinander zeigen");
+      line.append(
+        el("td", "", open), el("td", "", row.title), el("td", "num", quantity),
+        el("td", both && x.price < y.price ? "num lower" : "num", x ? x.notOffered ? "–" : money(x.price) : ""),
+        el("td", both && y.price < x.price ? "num lower" : "num", y ? y.notOffered ? "–" : money(y.price) : ""),
+        el("td", "num", x ? money(x.total) : ""), el("td", "num", y ? money(y.total) : ""),
+        el("td", `num ${trend(row.diff)}`, row.diff === null ? "" : signed(row.diff),
+          row.percent === null || !row.diff ? null : el("div", "muted", percent(row.percent))),
+        el("td", "", ...LV.typeFlags(row).map((t) => el("span", "badge", t)),
+          ...row.flags.map((f) => el("span", "badge warn", f.text))));
+      // The button click reaches the row, so one handler serves mouse and keyboard.
+      line.addEventListener("click", toggle);
+      body.push(line);
+    }
+    $("compare-table").replaceChildren(...body);
+    $("compare-count").textContent = `${rows.length} von ${state.result.rows.length} Positionen. Anklicken zeigt beide Texte.`;
+    $("compare-more").hidden = rows.length <= state.shown;
+  }
+
+  // ----------------------------------------------------------------- wiring
+
+  $("tab-view").addEventListener("click", () => selectTab("view"));
+  $("tab-compare").addEventListener("click", () => selectTab("compare"));
+  $("open-view").addEventListener("click", () => choose("view"));
+  $("open-other").addEventListener("click", () => choose("view"));
+  $("open-a").addEventListener("click", () => choose("a"));
+  $("open-b").addEventListener("click", () => choose("b"));
+  $("file-input").addEventListener("change", () => take($("file-input").files, state.target));
+  $("search").addEventListener("input", renderTree);
+  $("expand").addEventListener("click", () => expandAll(true));
+  $("collapse").addEventListener("click", () => expandAll(false));
+  $("export-view").addEventListener("click", () =>
+    download(LV.sheetsForLv(state.view), `${stem(state.view.fileName)}.xlsx`));
+  $("export-compare").addEventListener("click", () =>
+    download(LV.sheetsForCompare(state.result), `Vergleich ${stem(state.a.fileName)} - ${stem(state.b.fileName)}.xlsx`));
+  $("swap").addEventListener("click", () => {
+    [state.a, state.b] = [state.b, state.a];
+    const name = $("name-a").textContent;
+    $("name-a").textContent = $("name-b").textContent;
+    $("name-b").textContent = name;
+    showComparison();
+  });
+  for (const id of ["compare-search", "compare-filter", "compare-sort"]) {
+    $(id).addEventListener(id === "compare-search" ? "input" : "change", () => { state.shown = PAGE; renderRows(); });
+  }
+  $("compare-more").addEventListener("click", () => { state.shown += PAGE; renderRows(); });
+  // A file dropped anywhere must not make the browser leave the page.
+  document.addEventListener("dragover", (event) => { event.preventDefault(); document.body.classList.add("dragging"); });
+  document.addEventListener("dragleave", (event) => { if (!event.relatedTarget) document.body.classList.remove("dragging"); });
+  document.addEventListener("drop", (event) => {
+    event.preventDefault();
+    document.body.classList.remove("dragging");
+    const files = event.dataTransfer && event.dataTransfer.files;
+    take(files, state.tab === "view" ? "view" : null);
+  });
+
+  globalThis.LVUI = { take, selectTab, state };
+})();
+</script>
+</body>
+</html>
