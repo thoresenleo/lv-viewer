@@ -51,6 +51,10 @@ den Werten. Abweichungen bis 1 Cent gelten als Rundung.
    Differenz nur über jene Positionen, die beide angeboten haben. Die Liste darunter
    nennt, was auffällt: fehlende oder nicht angebotene Positionen, abweichende
    Mengen oder Texte, verschiedene Bieterangaben.
+   Bietet eine Seite nicht alles an, steht über den Karten eine Warnung: Die
+   niedrigere Gesamtsumme ist dann nicht automatisch das günstigere Angebot. Die
+   Warnung nennt, wer bei den gemeinsamen Positionen günstiger ist, und steht auch
+   im Excel-Export.
 4. In der Tabelle ist der niedrigere Einheitspreis grün. Ein Klick auf eine Zeile
    zeigt beide Texte nebeneinander. Filtern, suchen und nach der größten Differenz
    sortieren ist möglich.

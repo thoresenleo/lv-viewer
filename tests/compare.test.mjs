@@ -102,10 +102,25 @@ test("choosing A and then B shows the comparison", async () => {
   assert.match(stats, /80\.812,93/);
   assert.match(stats, /72\.589,55/);
   assert.match(stats, /−8\.223,38/);
-  assert.match(stats, /Gruber Bau KG ist günstiger/);
+  // Gruber leaves one position out, so the lower total must not read as "cheaper".
+  assert.match(stats, /nicht direkt vergleichbar/);
+  assert.doesNotMatch(stats, /ist günstiger/);
+  assert.equal($("compare-caveat").hidden, false);
+  assert.match($("compare-caveat").textContent,
+    /Bei Gruber Bau KG \(B\) fehlen Positionen, die bei Baumeister Huber GmbH \(A\) 9\.737,50 ausmachen\./);
+  assert.match($("compare-caveat").textContent, /Huber GmbH \(A\) um 1\.514,12 günstiger/);
   assert.equal($("compare-table").byTag("tr").length, 10);
   assert.equal($("group-table").byTag("tr").length, 5);
   assert.match($("compare-notes").textContent, /B bietet 1 Position nicht an/);
+});
+
+test("complete offers carry no warning and name the cheaper one", async () => {
+  const { $, ui } = page();
+  ui.selectTab("compare");
+  await ui.take([file("h.onlv", huberText), file("again.onlv", huberText)], null);
+  assert.equal($("compare-caveat").hidden, true);
+  assert.match($("compare-stats").textContent, /Beide gleich/);
+  assert.deepEqual(LV.compare(huber, huber).caveat, []);
 });
 
 test("both files at once, filter, search, sort, texts and swap", async () => {

@@ -72,6 +72,7 @@ test("comparison: offers side by side, differences and group sums", { skip }, ()
   assert.equal(rowStarting(sheets.Vergleich, "02.01.09")[11], "Eventualposition (zählt nicht)");
   assert.equal(rowStarting(sheets.Gruppen, "Summe")[4], -8223.38);
   assert.equal(rowStarting(sheets["Übersicht"], "Gesamtpreis netto")[2], 72589.55);
+  assert.ok(rowStarting(sheets["Übersicht"], "Achtung: Die Gesamtpreise sind nicht direkt vergleichbar."));
 });
 
 test("awkward texts survive, and nothing is turned into a formula", { skip }, () => {

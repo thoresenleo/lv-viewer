@@ -244,6 +244,7 @@ footer { padding: 16px 24px; color: var(--ink-300); font-size: 12px; text-align:
           <button type="button" class="btn primary" id="export-compare">Excel-Export</button>
         </div>
       </div>
+      <div class="message" id="compare-caveat" role="note" hidden="hidden"></div>
       <div class="stats" id="compare-stats"></div>
       <ul class="notes" id="compare-notes"></ul>
       <div class="card"><h2>Summen je Gruppe</h2><div class="scroll"><table class="data" id="group-table"></table></div></div>
@@ -862,7 +863,27 @@ footer { padding: 16px 24px; color: var(--ink-300); font-size: 12px; text-align:
     if (adjustment(a) || adjustment(b)) {
       notes.push("Die Gesamtpreise enthalten Nachlässe und Aufschläge; die Summen je Gruppe und je Position sind ohne sie.");
     }
-    return { a, b, rows, sums, count, notes, sections: [...sections.values()].sort((p, q) => collator.compare(p.code, q.code)) };
+    return { a, b, rows, sums, count, notes, caveat: caveat(a, b, sums), sections: [...sections.values()].sort((p, q) => collator.compare(p.code, q.code)) };
+  }
+
+  // An offer that leaves positions out looks cheaper than it is. Say so before
+  // anyone reads the total prices.
+  function caveat(a, b, sums) {
+    const missingA = sums.b - sums.commonB, missingB = sums.a - sums.commonA;
+    const priced = (model) => model.positions.some((p) => p.price !== null);
+    if ((!missingA && !missingB) || !priced(a) || !priced(b)) return [];
+    const nameA = `${bidderName(a)} (A)`, nameB = `${bidderName(b)} (B)`;
+    const lines = ["Achtung: Die Gesamtpreise sind nicht direkt vergleichbar."];
+    if (missingA) lines.push(`Bei ${nameA} fehlen Positionen, die bei ${nameB} ${money(missingA)} ausmachen.`);
+    if (missingB) lines.push(`Bei ${nameB} fehlen Positionen, die bei ${nameA} ${money(missingB)} ausmachen.`);
+    const common = sums.commonB - sums.commonA;
+    if (!sums.common) lines.push("Es gibt keine Position, die beide anbieten.");
+    else if (!common) lines.push(`Bei den gemeinsam angebotenen Positionen (${sums.common}) sind beide gleich teuer.`);
+    else {
+      lines.push(`Bei den gemeinsam angebotenen Positionen (${sums.common}) ist ${common < 0 ? nameB : nameA} ` +
+        `um ${money(Math.abs(common))} günstiger.`);
+    }
+    return lines;
   }
 
   // ------------------------------------------------------------------ excel
@@ -924,6 +945,7 @@ footer { padding: 16px 24px; color: var(--ink-300); font-size: 12px; text-align:
       [cell("Summe der Positionen"), amount(sums.a), amount(sums.b)],
       [cell(`Summe der ${sums.common} gemeinsam angebotenen Positionen`), amount(sums.commonA), amount(sums.commonB)],
       [],
+      ...result.caveat.map((line) => [cell(line, "bold")]),
       ...result.notes.map((note) => [cell(note)]),
     ];
     const rows = [headRow(["Pos.Nr.", "Stichwort", "EH", "Menge A", "EP A", "Preis A", "Menge B", "EP B", "Preis B",
@@ -1448,8 +1470,11 @@ footer { padding: 16px 24px; color: var(--ink-300); font-size: 12px; text-align:
       statCard(`A · ${LV.bidderName(a)}`, totalA === null ? "–" : money(totalA), `netto, ${a.totals.net === null ? "aus den Positionen" : "laut Datei"}`),
       statCard(`B · ${LV.bidderName(b)}`, totalB === null ? "–" : money(totalB), `netto, ${b.totals.net === null ? "aus den Positionen" : "laut Datei"}`),
       statCard("Differenz B − A", diff === null ? "–" : signed(diff),
-        diff === null || !totalA ? cheaper : `${percent(diff / Math.abs(totalA))} · ${cheaper}`),
+        diff === null || !totalA ? cheaper :
+          `${percent(diff / Math.abs(totalA))} · ${result.caveat.length ? "nicht direkt vergleichbar" : cheaper}`),
       statCard(`Nur gemeinsame ${sums.common} Positionen`, signed(sums.commonB - sums.commonA), `A ${money(sums.commonA)} · B ${money(sums.commonB)}`));
+    $("compare-caveat").hidden = !result.caveat.length;
+    $("compare-caveat").replaceChildren(...result.caveat.map((line, i) => el(i ? "div" : "strong", "", line)));
     $("compare-notes").replaceChildren(...result.notes.map((note) => el("li", "", note)));
     const groups = [tableRow(["Gruppe", "Bezeichnung", ["Summe A", "num"], ["Summe B", "num"], ["B − A", "num"]], "", "th")];
     for (const s of result.sections) {
