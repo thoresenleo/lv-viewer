@@ -172,6 +172,24 @@ export function lvFile(kind, offer = null, fileName = `${kind}.onlv`) {
     lv + "</onlv>\n";
 }
 
+// The same offer in the other outline forms the schema knows:
+// upper groups ("og"), main groups ("hg") and a list without groups ("posfrei").
+export function restructure(xml, form) {
+  const outline = /<gliederung-lg>([\s\S]*)<\/gliederung-lg>/.exec(xml)[1];
+  const title = (kind, value) => tag(`${kind}-eigenschaften`, text("ueberschrift", value));
+  let body;
+  if (form === "posfrei") {
+    const positions = [...outline.matchAll(/<pos-eigenschaften>[\s\S]*?<\/pos-eigenschaften>/g)]
+      .map((found, i) => `<position nr="${i + 1}">${found[0].replace(/<pzzv>[\s\S]*?<\/pzzv>/, "<pzzv><normalposition/></pzzv>")}</position>`);
+    body = tag("gliederung-posfrei", text("preiserstellungsverfahren", "Preisangebotsverfahren"), tag("positionen", ...positions));
+  } else {
+    const upper = `<og-liste><og nr="01">${title("og", "Rohbau")}${outline}</og></og-liste>`;
+    body = form === "og" ? tag("gliederung-og", upper) :
+      tag("gliederung-hg", `<hg-liste><hg nr="03">${title("hg", "Haus 3")}${upper}</hg></hg-liste>`);
+  }
+  return xml.replace(/<gliederung-lg>[\s\S]*<\/gliederung-lg>/, body);
+}
+
 export const EXAMPLES = {
   "ausschreibung.onlv": () => lvFile("ausschreibungs-lv", null, "ausschreibung.onlv"),
   "angebot_huber.onlv": () => lvFile("angebots-lv", OFFERS.a, "angebot_huber.onlv"),

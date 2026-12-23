@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { file, page } from "./fakedom.mjs";
 import { LV, example, exampleText, load } from "./load.mjs";
+import { restructure } from "./testdata.mjs";
 
 const offer = exampleText("angebot_huber.onlv");
 const codes = (model) => model.positions.map((p) => p.code);
@@ -66,20 +67,20 @@ test("rounding works on the decimal text, not on binary fractions", () => {
 });
 
 test("main and upper groups, and a list without groups", () => {
-  const body = /<lg-liste>[\s\S]*<\/lg-liste>/.exec(offer)[0];
-  const around = (inner) => offer.replace(/<gliederung-lg>[\s\S]*<\/gliederung-lg>/, inner);
-  const og = `<og-liste><og nr="01"><og-eigenschaften><ueberschrift>Rohbau</ueberschrift></og-eigenschaften>${body}</og></og-liste>`;
-  const withOg = load(around(`<gliederung-og>${og}</gliederung-og>`));
+  const plain = load(offer);
+  const withOg = load(restructure(offer, "og"));
   assert.equal(withOg.positions[2].code, "01.02.01.01A");
   assert.equal(withOg.tree[0].title, "Rohbau");
-  const hg = `<hg-liste><hg nr="03"><hg-eigenschaften><ueberschrift>Haus 3</ueberschrift></hg-eigenschaften>${og}</hg></hg-liste>`;
-  const withHg = load(around(`<gliederung-hg>${hg}</gliederung-hg>`));
+  assert.equal(withOg.totals.computed, plain.totals.computed);
+  assert.deepEqual(withOg.warnings, []);
+  const withHg = load(restructure(offer, "hg"));
   assert.equal(withHg.positions[2].code, "03.01.02.01.01A");
-  assert.equal(withHg.tree[0].total, withOg.tree[0].total);
-  const free = load(around('<gliederung-posfrei><positionen><position nr="1.10"><pos-eigenschaften>' +
-    "<stichwort>Frei</stichwort><einheit>Stk</einheit><lvmenge>2.00</lvmenge></pos-eigenschaften></position></positionen></gliederung-posfrei>"));
-  assert.deepEqual(codes(free), ["1.10"]);
-  assert.equal(free.positions[0].total, null);
+  assert.equal(withHg.tree[0].title, "Haus 3");
+  assert.equal(withHg.tree[0].total, plain.totals.computed);
+  const free = load(restructure(offer, "posfrei"));
+  assert.deepEqual(codes(free), ["1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+  assert.ok(free.tree.every((node) => node.kind === "pos"));
+  assert.ok(free.totals.computed > plain.totals.computed);
 });
 
 test("split keywords, several variants of one number and optional preambles", () => {
