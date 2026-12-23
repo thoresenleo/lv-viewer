@@ -190,6 +190,18 @@ export function restructure(xml, form) {
   return xml.replace(/<gliederung-lg>[\s\S]*<\/gliederung-lg>/, body);
 }
 
+// The same file as the older editions of the schema want it: 2015 ("2015-07-15")
+// and 2009/2011 ("2009-06-01"). Only head data differs from the 2021 form.
+export function olderEdition(xml, version) {
+  let out = xml.replace("A2063/2021-03-01", `A2063/${version}`)
+    .replace("<leistungsteiltabelle>", "<grafiktabelle/><leistungsteiltabelle>");
+  if (version === "2009-06-01") {
+    out = out.replace("<bezeichnung>Leistung</bezeichnung>", "").replace(/<zztabelle>.*?<\/zztabelle>/, "")
+      .replace(/ kennung="\w+"/g, "").replace(/<bieternummer>\d+<\/bieternummer>/, "");
+  }
+  return out;
+}
+
 export const EXAMPLES = {
   "ausschreibung.onlv": () => lvFile("ausschreibungs-lv", null, "ausschreibung.onlv"),
   "angebot_huber.onlv": () => lvFile("angebots-lv", OFFERS.a, "angebot_huber.onlv"),

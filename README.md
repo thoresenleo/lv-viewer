@@ -118,6 +118,8 @@ gibt es kostenlos bei Austrian Standards unter *Download Library → Supplements
 
 ```
 $env:A2063_SCHEMA = 'C:\Pfad\zum\Schema-2021'
+$env:A2063_SCHEMA_2015 = 'C:\Pfad\zum\Schema-2015'   # optional
+$env:A2063_SCHEMA_2009 = 'C:\Pfad\zum\Schema-2011'   # optional
 node --test tests/*.test.mjs
 ```
 

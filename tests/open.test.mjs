@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LV, bytes, example, exampleText, load } from "./load.mjs";
+import { olderEdition } from "./testdata.mjs";
 
 const offer = exampleText("angebot_huber.onlv");
 
@@ -42,11 +43,14 @@ test("a tender has no prices and marks nothing as not offered", () => {
 });
 
 test("older editions, a namespace prefix and unknown editions", () => {
+  const current = load(offer);
   for (const version of ["2015-07-15", "2009-06-01"]) {
-    const model = load(offer.replace("2021-03-01", version));
+    const model = load(olderEdition(offer, version));
     assert.equal(model.version, version);
-    assert.equal(model.positions.length, 9);
+    assert.deepEqual(model.positions.map((p) => [p.code, p.total, p.gaps.map((g) => g.text)]),
+      current.positions.map((p) => [p.code, p.total, p.gaps.map((g) => g.text)]));
     assert.deepEqual(model.warnings, []);
+    assert.deepEqual(LV.compare(model, current).rows.flatMap((r) => r.flags), []);
   }
   const prefixed = offer.replace(/<(\/?)([a-z])/g, "<$1on:$2").replace('xmlns="', 'xmlns:on="');
   assert.equal(load(prefixed).totals.headline, load(offer).totals.headline);
