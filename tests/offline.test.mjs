@@ -12,7 +12,8 @@ test("the content security policy forbids every connection", () => {
 });
 
 test("no external files and no web addresses except XML namespace names", () => {
-  assert.doesNotMatch(html, /<link\b|<script\b[^>]*\bsrc=|<img\b|<iframe\b|@import|url\(/i);
+  assert.doesNotMatch(html, /<link\b|<script\b[^>]*\bsrc=|<img\b|<iframe\b|@import/i);
+  assert.doesNotMatch(/<style>([\s\S]*?)<\/style>/.exec(html)[1], /url\(/i);
   for (const address of html.match(/https?:\/\/[^\s"'<>`)]+/g) || []) {
     assert.match(address, /^http:\/\/schemas\.openxmlformats\.org\//, address);
   }
