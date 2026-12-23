@@ -524,15 +524,16 @@ footer { padding: 16px 24px; color: var(--ink-300); font-size: 12px; text-align:
     };
   }
 
+  const POSITION_KINDS = new Map([["normalposition_einer_variante", "variante"],
+    ["wahlposition", "wahl"], ["eventualposition", "eventual"]]);
+
   function readPosition(properties, code, grundtext, model) {
     const memo = kid(properties, "langtext");
     const unit = val(properties, "einheit");
     const price = kid(properties, "preis");
     const pzzv = kid(properties, "pzzv");
     const kind = pzzv ? pzzv.c.find((c) => typeof c !== "string") : null;
-    const type = (kind && {
-      normalposition_einer_variante: "variante", wahlposition: "wahl", eventualposition: "eventual",
-    }[kind.n]) || "normal";
+    const type = (kind && POSITION_KINDS.get(kind.n)) || "normal";
     const gaps = gapsOf(memo);
     const position = {
       kind: kid(properties, "einheit") || kid(properties, "lvmenge") ? "pos" : "wvb",
