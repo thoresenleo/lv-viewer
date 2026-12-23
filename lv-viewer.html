@@ -136,6 +136,14 @@ ul.tree ul.tree { padding-left: 16px; }
 .row .qty { color: var(--ink-300); font-size: 13px; text-align: right; }
 .row .amount { min-width: 96px; text-align: right; }
 .row .snippet { grid-column: 3 / -1; color: var(--ink-300); font-size: 12px; overflow-wrap: anywhere; }
+/* Narrow windows: number, short text and figures go on lines of their own. */
+@media (max-width: 600px) {
+  ul.tree ul.tree { padding-left: 8px; }
+  .row { grid-template-columns: 12px minmax(0, 1fr) max-content; row-gap: 0; }
+  .row .code, .row .title, .row .snippet { grid-column: 2 / -1; }
+  .row .qty { grid-column: 2; text-align: left; }
+  .row .amount { grid-column: 3; }
+}
 .badge {
   display: inline-block; margin-left: 8px; padding: 0 8px; border: 1px solid var(--line-200);
   border-radius: 999px; color: var(--ink-200); font: 500 11px/18px var(--font-sans); white-space: nowrap;
@@ -163,7 +171,7 @@ table.data button.link {
 .up { color: var(--negative); }
 .down { color: var(--positive); }
 .sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-.slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 24px; }
 .slot { margin: 0; }
 .slot .file { overflow-wrap: anywhere; min-height: 40px; }
 ul.notes { margin: 0 0 16px; padding-left: 20px; color: var(--ink-200); }
